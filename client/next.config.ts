@@ -57,6 +57,7 @@ const nextConfig: NextConfig = {
       "/courses/:id/success",
       "/courses/:id/assessment/:path*",
       "/direct2hire/success",
+      "/direct2hire/assessment-counselling", // sign-in required: logged-out visitors (and crawlers) are sent to /login
       // Placeholder and design-export pages (/home duplicates the homepage)
       "/coming-soon",
       "/home",

@@ -7,7 +7,7 @@ import { SITE_URL } from "@/lib/seo";
  * /sitemap.xml — public, indexable pages on the primary domain (www), using the same
  * clean URLs as each page's canonical tag. The AI Adoption Ecosystem (/) is the primary
  * brand site; Avatar Learning pages are listed under their own routes. Left out on purpose:
- * noindex pages (sign-in, account, dashboards, purchase steps, thank-you — see next.config.ts
+ * noindex pages (sign-in, account, dashboards, purchase steps, thank-you, D2H assessment-counselling (sign-in required) — see next.config.ts
  * headers), redirects (/adoption/about, /insights, /account, /marketplace), and the
  * /adoption/privacy-policy and /adoption/terms-and-conditions copies, whose canonical is the
  * original /privacy-policy and /terms-and-conditions. Course detail pages come from the API
@@ -42,7 +42,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
     page("/learning/about", "monthly", 0.5),
     page("/courses", "weekly", 0.7),
     page("/direct2hire", "weekly", 0.7),
-    page("/direct2hire/assessment-counselling", "monthly", 0.5),
     page("/partners", "monthly", 0.5),
     page("/webinar", "weekly", 0.5),
     page("/internships", "monthly", 0.4),
