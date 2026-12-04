@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
+import Link from "next/link";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { checkEmailConnection, describeApiError, fetchEmailStats, fetchEmailStatus } from "@/lib/businessAdminApi";
@@ -9,21 +10,11 @@ import { AutomationsTab } from "./AutomationsTab";
 import { ActivityTab, ScheduledTab } from "./ScheduledAndActivityTabs";
 import { TemplatesTab } from "./TemplatesTab";
 import { btnGhost } from "./shared";
+import { EMAIL_ACTIVITY_PATH, EMAIL_TABS, type EmailTabId } from "./tabs";
 
-const TABS = [
-  { id: "overview", label: "Overview" },
-  { id: "templates", label: "Email Templates" },
-  { id: "automations", label: "Automations" },
-  { id: "scheduled", label: "Scheduled Emails" },
-  { id: "activity", label: "Email Activity" },
-] as const;
-type TabId = (typeof TABS)[number]["id"];
-
-/** Email Automation (Resend) section of the Integrations page. */
-export function EmailAutomation() {
-  const [tab, setTab] = useState<TabId>("overview");
-  const status = useQuery({ queryKey: ["email", "status"], queryFn: fetchEmailStatus });
-  const stats = useQuery({ queryKey: ["email", "stats"], queryFn: fetchEmailStats, refetchInterval: 30_000 });
+export function EmailAutomation({ tab, children }: { tab: EmailTabId; children?: ReactNode }) {
+  const status = useQuery({ queryKey: ["email", "status"], queryFn: fetchEmailStatus, enabled: tab === "overview" || tab === "automations" });
+  const stats = useQuery({ queryKey: ["email", "stats"], queryFn: fetchEmailStats, enabled: tab === "overview", refetchInterval: 30_000 });
   const [conn, setConn] = useState<{ ok: boolean; message: string } | null>(null);
   const check = useMutation({
     mutationFn: checkEmailConnection,
@@ -36,23 +27,22 @@ export function EmailAutomation() {
   return (
     <section aria-labelledby="email-automation-heading" className="mt-6">
       <h2 id="email-automation-heading" className="mb-3 text-lg font-bold tracking-tight text-white">Email Automation</h2>
-      <div role="tablist" aria-label="Email automation" className="mb-4 flex gap-1 overflow-x-auto border-b border-white/6">
-        {TABS.map((t) => (
-          <button
+      <nav aria-label="Email automation" className="mb-4 flex gap-1 overflow-x-auto border-b border-white/6">
+        {EMAIL_TABS.map((t) => (
+          <Link
             key={t.id}
-            role="tab"
-            id={`email-tab-${t.id}`}
-            aria-selected={tab === t.id}
-            aria-controls={`email-panel-${t.id}`}
-            onClick={() => setTab(t.id)}
+            href={t.href}
+            prefetch={false}
+            scroll={false}
+            aria-current={tab === t.id ? "page" : undefined}
             className={`-mb-px shrink-0 border-b-2 px-3.5 py-2 text-sm font-medium ${tab === t.id ? "border-brand-500 text-white" : "border-transparent text-white/50 hover:text-white/80"}`}
           >
             {t.label}
-          </button>
+          </Link>
         ))}
-      </div>
+      </nav>
 
-      <div role="tabpanel" id={`email-panel-${tab}`} aria-labelledby={`email-tab-${tab}`}>
+      <div>
         {tab === "overview" && (
           <div className="grid gap-4">
             <Panel title="Email provider" action={<button className={btnGhost} onClick={() => check.mutate()} disabled={check.isPending}>{check.isPending ? "Testing…" : "Test connection"}</button>}>
@@ -77,7 +67,7 @@ export function EmailAutomation() {
             {stats.data && stats.data.needsReview > 0 && (
               <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/25 bg-amber-500/10 px-4 py-3 text-sm text-amber-100">
                 <span>{stats.data.needsReview} email{stats.data.needsReview === 1 ? "" : "s"} could not be confirmed as sent or not sent. They are never retried automatically, so nobody is emailed twice by mistake. Check Resend, then record what you found.</span>
-                <button className={btnGhost} onClick={() => setTab("activity")}>Review them</button>
+                <Link className={btnGhost} href={EMAIL_ACTIVITY_PATH} prefetch={false} scroll={false}>Review them</Link>
               </div>
             )}
             {stats.data && (
@@ -94,7 +84,7 @@ export function EmailAutomation() {
         {tab === "templates" && <TemplatesTab />}
         {tab === "automations" && <AutomationsTab engineEnabled={s?.engineEnabled ?? false} />}
         {tab === "scheduled" && <ScheduledTab />}
-        {tab === "activity" && <ActivityTab />}
+        {tab === "activity" && (children ?? <ActivityTab />)}
       </div>
     </section>
   );

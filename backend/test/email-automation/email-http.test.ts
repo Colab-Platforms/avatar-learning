@@ -76,6 +76,7 @@ describe("admin email routes are protected", () => {
     ["POST", "/api/business-admin/email/messages/abcdefgh1/cancel"],
     ["POST", "/api/business-admin/email/messages/abcdefgh1/retry"],
     ["GET", "/api/business-admin/email/activity"],
+    ["GET", "/api/business-admin/email/messages/abcdefgh1"],
     ["GET", "/api/business-admin/email/templates/abcdefgh1"],
     ["PUT", "/api/business-admin/email/automations/abcdefgh1"],
     ["DELETE", "/api/business-admin/email/automations/abcdefgh1"],

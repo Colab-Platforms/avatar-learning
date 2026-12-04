@@ -1,5 +1,9 @@
 # PROGRESS.md
 
+- **2026-12-04 [code]** Email activity rows open a dedicated message page with delivery details and the original body when available from Resend or the stored queue snapshot.
+
+- **2026-12-04 [code]** Email Automation templates support manual sends to one external address through the Send anyway checkbox on account/service templates. The recipient picker displays active, email-verified Adoption accounts. See the Email Automation section of API_DOCUMENTATION.md for the request and delivery behavior.
+
 Status as of 2026-11-18, established by **reading code only** (**[code]**). **No feature was runtime-tested by the doc author**; "implemented" = code present and wired (routes/pages exist), not "proven working". Last commits: Book a Demo nav button, Products→Tools rename, hid "Avatar Learning" header button.
 
 ## Implemented (code present & wired)

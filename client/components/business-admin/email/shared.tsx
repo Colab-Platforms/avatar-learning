@@ -50,6 +50,7 @@ const REASON: Record<string, string> = {
   UNSUBSCRIBE_NOT_CONFIGURED: "Unsubscribe link not configured on the server",
   ALREADY_SENT_OR_QUEUED: "Already sent or scheduled",
   RECIPIENT_EMAIL_CHANGED: "Person changed their email address",
+  EXTERNAL_RECIPIENT_HAS_ACCOUNT: "Address now belongs to an Adoption account",
   NO_SNAPSHOT: "Stored content missing",
   CONTENT_CHANGED: "Stored content failed its integrity check",
   IDEMPOTENCY_WINDOW_PASSED: "Outcome unknown and too late to retry safely",

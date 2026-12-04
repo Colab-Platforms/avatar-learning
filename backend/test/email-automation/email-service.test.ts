@@ -371,6 +371,54 @@ describe("scheduled email (SCHEDULED_EMAIL)", () => {
 });
 
 describe("manual send", () => {
+  it("loads the sent body by the recorded provider id and keeps details when the body is unavailable", async () => {
+    const account = await user();
+    const t = await template();
+    await svc.manualSend({ templateId: t.id, userIds: [account.id] });
+    const [message] = msgs();
+    const reader = new EmailAutomationService({
+      db: db as unknown as PrismaClient,
+      sender: {
+        ...sender,
+        async retrieve(id) {
+          assert.equal(id, message.resendId);
+          return { from: "sender@example.com", html: "<p>Original body</p>", text: "Original body" };
+        },
+      },
+      isEnabled: () => true,
+      isConfigured: () => true,
+      unsubscribeUrl: () => null,
+      appName: "Avatar AI Adoption",
+    });
+    const detail = await reader.getMessage(message.id);
+    assert.equal(detail.status, "SENT");
+    assert.deepEqual(detail.content, { from: "sender@example.com", html: "<p>Original body</p>", text: "Original body" });
+    assert.equal((await svc.getMessage(message.id)).content, null);
+    await assert.rejects(() => reader.getMessage("missing-id"), { status: 404 });
+  });
+
+  it("schedules an external transactional recipient and deduplicates the normalized address", async () => {
+    const t = await template();
+    const scheduledFor = new Date(db.now().getTime() + 2 * HOUR).toISOString();
+    const request = { templateId: t.id, userIds: [], scheduledFor };
+    const first = await svc.manualSend({ ...request, externalEmail: " Guest@Example.com " });
+    assert.equal(first.results[0].outcome, "queued");
+    const second = await svc.manualSend({ ...request, externalEmail: "guest@example.com" });
+    assert.equal(second.results[0].outcome, "duplicate");
+    db.advance(2 * HOUR);
+    await svc.processDue();
+    assert.deepEqual(sent.map((m) => m.to), ["guest@example.com"]);
+  });
+
+  it("rejects external sends for promotional templates and existing accounts", async () => {
+    const promo = await template({ type: "PROMOTIONAL" });
+    await user({ email: "Known@Example.com", emailVerified: false });
+    const t = await template();
+    await assert.rejects(() => svc.manualSend({ templateId: promo.id, userIds: [], externalEmail: "guest@example.com" }), /account\/service/i);
+    await assert.rejects(() => svc.manualSend({ templateId: t.id, userIds: [], externalEmail: "known@example.com" }), /belongs to an Adoption account/);
+    assert.equal(sent.length, 0);
+  });
+
   it("sends now to chosen accounts and a double click is a duplicate, not a second email", async () => {
     const u = await user();
     const t = await template();

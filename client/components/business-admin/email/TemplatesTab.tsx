@@ -122,6 +122,8 @@ function SendDialog({ template, onClose }: { template: EmailTemplate; onClose: (
   const [q, setQ] = useState("");
   const [debounced, setDebounced] = useState("");
   const [picked, setPicked] = useState<Record<string, string>>({});
+  const [sendAnyway, setSendAnyway] = useState(false);
+  const [externalAddress, setExternalAddress] = useState("");
   const [when, setWhen] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [summary, setSummary] = useState<string[] | null>(null);
@@ -132,9 +134,11 @@ function SendDialog({ template, onClose }: { template: EmailTemplate; onClose: (
   const people = useQuery({ queryKey: ["email", "recipients", debounced], queryFn: () => searchEmailRecipients(debounced) });
   const promo = template.type === "PROMOTIONAL";
   const ids = Object.keys(picked);
+  const externalEmail = !promo && sendAnyway ? externalAddress.trim() : undefined;
+  const count = ids.length + Number(Boolean(externalEmail));
 
   const send = useMutation({
-    mutationFn: () => sendEmailManually({ templateId: template.id, userIds: ids, scheduledFor: localToIso(when) }),
+    mutationFn: () => sendEmailManually({ templateId: template.id, userIds: ids, externalEmail, scheduledFor: localToIso(when) }),
     onSuccess: (r) => {
       void qc.invalidateQueries({ queryKey: ["email"] });
       const lines = r.results.map((x) => `${x.email ?? x.userId}: ${x.outcome === "needs_review" ? "needs review (outcome unknown, check Resend)" : x.outcome}${x.reason ? ` (${reasonText(x.reason)})` : ""}`);
@@ -144,6 +148,7 @@ function SendDialog({ template, onClose }: { template: EmailTemplate; onClose: (
     },
     onError: (e) => setError(describeApiError(e)),
   });
+  const canSend = count > 0 && count <= 25 && externalEmail !== "" && !send.isPending;
 
   return (
     <Modal title={`Send “${template.name}”`} label="Send email" onClose={onClose}>
@@ -153,8 +158,10 @@ function SendDialog({ template, onClose }: { template: EmailTemplate; onClose: (
           <div className="flex justify-end"><button className={btnPrimary} onClick={onClose}>Done</button></div>
         </div>
       ) : (
-        <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); setError(null); send.mutate(); }}>
-          <p className="text-xs text-white/45">Emails can only go to existing, verified Avatar AI Adoption accounts{promo ? ", and only to people who opted in to marketing" : ""}. Up to 25 at a time.</p>
+        <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); if (!canSend) return; setError(null); send.mutate(); }}>
+          <p className="text-xs text-white/45">
+            {promo ? "Choose verified Adoption accounts with marketing consent." : "Choose verified Adoption accounts or enter an external email address."} Up to 25 recipients at a time.
+          </p>
           <label className="grid gap-1 text-xs text-white/60">
             Find people
             <input className={inputCls} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name or email" />
@@ -179,6 +186,20 @@ function SendDialog({ template, onClose }: { template: EmailTemplate; onClose: (
               );
             })}
           </ul>
+          {!promo && (
+            <div className="grid gap-2">
+              <label className="flex items-center gap-2 text-sm text-white/80">
+                <input type="checkbox" checked={sendAnyway} onChange={(e) => setSendAnyway(e.target.checked)} />
+                Send anyway to an address without an Adoption account
+              </label>
+              {sendAnyway && (
+                <label className="grid gap-1 text-xs text-white/60">
+                  External email address
+                  <input type="email" className={inputCls} value={externalAddress} onChange={(e) => setExternalAddress(e.target.value)} maxLength={254} required />
+                </label>
+              )}
+            </div>
+          )}
           <label className="grid gap-1 text-xs text-white/60">
             Send later (optional, your time zone: {TZ})
             <input type="datetime-local" className={inputCls} value={when} onChange={(e) => setWhen(e.target.value)} />
@@ -186,7 +207,7 @@ function SendDialog({ template, onClose }: { template: EmailTemplate; onClose: (
           {error && <p role="alert" className="rounded-lg border border-amber-500/20 bg-amber-500/10 px-3 py-2 text-sm text-amber-200">{error}</p>}
           <div className="flex justify-end gap-2">
             <button type="button" className={btnGhost} onClick={onClose}>Cancel</button>
-            <button type="submit" className={btnPrimary} disabled={ids.length === 0 || send.isPending}><Send size={14} /> {send.isPending ? "Sending…" : when ? `Schedule for ${ids.length}` : `Send to ${ids.length}`}</button>
+            <button type="submit" className={btnPrimary} disabled={!canSend}><Send size={14} /> {send.isPending ? "Sending…" : when ? `Schedule for ${count}` : `Send to ${count}`}</button>
           </div>
         </form>
       )}

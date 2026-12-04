@@ -189,6 +189,7 @@ export function createBusinessAdminRouter(deps: BusinessAdminRouterDeps): Router
     // Records the admin's finding for an UNCONFIRMED email. It never sends anything.
     router.post("/email/messages/:id/resolve", integ, writeLimiter, e.resolve);
     router.get("/email/activity", integ, e.activity);
+    router.get("/email/messages/:id", integ, e.getMessage);
   }
 
   if (deps.admins) {

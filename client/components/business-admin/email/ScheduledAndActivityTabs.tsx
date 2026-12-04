@@ -1,12 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarClock, RotateCcw, ScrollText } from "lucide-react";
 import { toast } from "sonner";
 import { cancelScheduledEmail, describeApiError, fetchEmailActivity, fetchScheduledEmails, resolveEmail, retryEmail, type EmailMessage } from "@/lib/businessAdminApi";
 import { EmptyState, ErrorNote, Panel } from "@/components/business-admin/ui";
 import { MessageStatus, TRIGGER_LABEL, TZ, btnGhost, inputCls, reasonText, whenLocal } from "./shared";
+import { EMAIL_ACTIVITY_PATH } from "./tabs";
 
 export function ScheduledTab() {
   const qc = useQueryClient();
@@ -51,6 +54,7 @@ const STATUSES = ["ALL", "UNCONFIRMED", "SENT", "DELIVERED", "QUEUED", "FAILED",
 const STATUS_LABEL: Record<string, string> = { ALL: "All statuses", UNCONFIRMED: "Needs review" };
 
 export function ActivityTab() {
+  const router = useRouter();
   const qc = useQueryClient();
   const [search, setSearch] = useState("");
   const [debounced, setDebounced] = useState("");
@@ -100,25 +104,33 @@ export function ActivityTab() {
                 <tr>{["Recipient", "Subject", "Source", "Sent", "Status", "Details", ""].map((h) => <th key={h} className="px-5 py-2 font-semibold">{h}</th>)}</tr>
               </thead>
               <tbody className="divide-y divide-white/5">
-                {q.data.items.map((m) => (
-                  <tr key={m.id}>
-                    <td className="px-5 py-2.5 text-white/85">{m.toEmail}</td>
-                    <td className="max-w-56 truncate px-5 py-2.5 text-white/60" title={m.subject}>{m.subject}</td>
-                    <td className="px-5 py-2.5 text-white/60">{m.automation?.name ?? TRIGGER_LABEL[m.trigger]}{m.template && <span className="block text-xs text-white/35">{m.template.name}</span>}</td>
-                    <td className="px-5 py-2.5 text-white/60">{whenLocal(m.sentAt)}</td>
-                    <td className="px-5 py-2.5"><MessageStatus status={m.status} /></td>
-                    <td className="max-w-56 px-5 py-2.5 text-xs text-white/45"><span className="line-clamp-2" title={detail(m)}>{detail(m)}</span>{m.resendId && <span className="block truncate font-mono text-[10px] text-white/25" title="Resend message ID">{m.resendId}</span>}</td>
-                    <td className="px-5 py-2.5 text-right">
-                      {m.status === "FAILED" && !m.maybeAccepted && <button className={btnGhost} onClick={() => retry.mutate(m.id)} disabled={retry.isPending} aria-label={`Retry email to ${m.toEmail}`}><RotateCcw size={14} /> Retry</button>}
-                      {m.status === "UNCONFIRMED" && (
-                        <span className="inline-flex flex-wrap justify-end gap-1.5">
-                          <button className={btnGhost} onClick={() => confirmResolve(m, "SENT")} disabled={resolve.isPending} aria-label={`Mark email to ${m.toEmail} as sent`}>Was sent</button>
-                          <button className={btnGhost} onClick={() => confirmResolve(m, "NOT_SENT")} disabled={resolve.isPending} aria-label={`Mark email to ${m.toEmail} as not sent`}>Was not sent</button>
-                        </span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
+                {q.data.items.map((m) => {
+                  const href = `${EMAIL_ACTIVITY_PATH}/${encodeURIComponent(m.id)}`;
+                  return (
+                    <tr key={m.id} className="cursor-pointer hover:bg-white/5" onClick={(event) => {
+                      if (event.target instanceof Element && event.target.closest("a, button")) return;
+                      router.push(href);
+                    }}>
+                      <td className="px-5 py-2.5 text-white/85">{m.toEmail}</td>
+                      <td className="max-w-56 px-5 py-2.5 text-white/80">
+                        <Link className="block truncate underline decoration-white/30 underline-offset-4 hover:text-white" href={href} prefetch={false} title={m.subject}>{m.subject || "(No subject)"}</Link>
+                      </td>
+                      <td className="px-5 py-2.5 text-white/60">{m.automation?.name ?? TRIGGER_LABEL[m.trigger]}{m.template && <span className="block text-xs text-white/35">{m.template.name}</span>}</td>
+                      <td className="px-5 py-2.5 text-white/60">{whenLocal(m.sentAt)}</td>
+                      <td className="px-5 py-2.5"><MessageStatus status={m.status} /></td>
+                      <td className="max-w-56 px-5 py-2.5 text-xs text-white/45"><span className="line-clamp-2" title={detail(m)}>{detail(m)}</span>{m.resendId && <span className="block truncate font-mono text-[10px] text-white/25" title="Resend message ID">{m.resendId}</span>}</td>
+                      <td className="px-5 py-2.5 text-right">
+                        {m.status === "FAILED" && !m.maybeAccepted && <button className={btnGhost} onClick={() => retry.mutate(m.id)} disabled={retry.isPending} aria-label={`Retry email to ${m.toEmail}`}><RotateCcw size={14} /> Retry</button>}
+                        {m.status === "UNCONFIRMED" && (
+                          <span className="inline-flex flex-wrap justify-end gap-1.5">
+                            <button className={btnGhost} onClick={() => confirmResolve(m, "SENT")} disabled={resolve.isPending} aria-label={`Mark email to ${m.toEmail} as sent`}>Was sent</button>
+                            <button className={btnGhost} onClick={() => confirmResolve(m, "NOT_SENT")} disabled={resolve.isPending} aria-label={`Mark email to ${m.toEmail} as not sent`}>Was not sent</button>
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

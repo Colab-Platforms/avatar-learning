@@ -16,6 +16,11 @@ const sender: EmailSender = {
     const { error } = await resend.domains.list();
     if (error) throw Object.assign(new Error(error.message), { name: error.name });
   },
+  async retrieve(id) {
+    const { data, error } = await resend.emails.get(id);
+    if (error || !data) return null;
+    return { from: data.from, html: data.html, text: data.text };
+  },
 };
 
 /** Master switch. Off unless EMAIL_AUTOMATION_ENABLED=true: automatic triggers, scheduled sends and the worker stay idle. */

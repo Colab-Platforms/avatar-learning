@@ -27,6 +27,7 @@ class Table {
       const v = row[k];
       if (!isOp(cond)) return v === cond || (v == null && cond == null);
       if ("in" in cond && !cond.in.includes(v)) return false;
+      if ("equals" in cond && (cond.mode === "insensitive" ? String(v).toLowerCase() !== String(cond.equals).toLowerCase() : v !== cond.equals)) return false;
       if ("not" in cond && v === cond.not) return false;
       if ("lt" in cond && !(v != null && cmp(v, cond.lt) < 0)) return false;
       if ("lte" in cond && !(v != null && cmp(v, cond.lte) <= 0)) return false;

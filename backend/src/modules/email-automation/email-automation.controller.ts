@@ -36,10 +36,10 @@ export function createEmailAutomationController(svc: EmailAutomationService) {
     return sendResponse(res, false, null, "Something went wrong. Please try again.", STATUS_CODES.SERVER_ERROR);
   };
   const wrap =
-    (fn: (req: Request) => Promise<unknown> | unknown, message = "OK"): RequestHandler =>
+    (fn: (req: Request, res: Response) => Promise<unknown> | unknown, message = "OK"): RequestHandler =>
     async (req, res) => {
       try {
-        sendResponse(res, true, await fn(req), message);
+        sendResponse(res, true, await fn(req, res), message);
       } catch (e) {
         fail(res, e);
       }
@@ -74,7 +74,7 @@ export function createEmailAutomationController(svc: EmailAutomationService) {
     recipients: wrap((req) => svc.searchRecipients(String(req.query.q ?? "").slice(0, 100))),
     manualSend: wrap((req) => {
       const b = readBody(req);
-      return svc.manualSend({ templateId: String(b.templateId ?? ""), userIds: Array.isArray(b.userIds) ? (b.userIds as string[]) : [], scheduledFor: typeof b.scheduledFor === "string" ? b.scheduledFor : null }, adminId(req));
+      return svc.manualSend({ templateId: String(b.templateId ?? ""), userIds: Array.isArray(b.userIds) ? (b.userIds as string[]) : [], externalEmail: b.externalEmail, scheduledFor: typeof b.scheduledFor === "string" ? b.scheduledFor : null }, adminId(req));
     }),
 
     scheduled: wrap(() => svc.listScheduled()),
@@ -88,6 +88,10 @@ export function createEmailAutomationController(svc: EmailAutomationService) {
         limit: Number(req.query.limit) || 25,
       }),
     ),
+    getMessage: wrap((req, res) => {
+      res.setHeader("Cache-Control", "private, no-store");
+      return svc.getMessage(idOf(req));
+    }),
     retry: wrap((req) => svc.retry(idOf(req)), "Queued again."),
     resolve: wrap((req) => svc.resolveUnconfirmed(idOf(req), readBody(req).outcome as "SENT" | "NOT_SENT"), "Resolved."),
   };

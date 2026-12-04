@@ -20,10 +20,13 @@ import {
 } from "./email.lib.js";
 
 /** Input to the actual mail provider (Resend). Throws on failure; the error's `name` drives retry decisions. */
+type MessageContent = { from: string | null; html: string | null; text: string | null };
+
 export interface EmailSender {
   send(msg: { to: string; subject: string; html: string; text: string; idempotencyKey: string; headers?: Record<string, string> }): Promise<{ id: string }>;
   /** Cheap authenticated call used by "Test connection". */
   check(): Promise<void>;
+  retrieve?(id: string): Promise<MessageContent | null>;
 }
 
 export class EmailError extends Error {
@@ -54,6 +57,12 @@ export const ANCHOR_EVENTS = ["USER_REGISTERED", "DEMO_REQUESTED"] as const;
 export type AnchorEvent = (typeof ANCHOR_EVENTS)[number];
 
 const MAX_MANUAL_RECIPIENTS = 25;
+const MESSAGE_ACTIVITY_FIELDS = {
+  id: true, toEmail: true, subject: true, status: true, trigger: true, scheduledFor: true, attempts: true,
+  sentAt: true, deliveredAt: true, failureReason: true, resendId: true, isTest: true, createdAt: true, maybeAccepted: true,
+  template: { select: { name: true } }, automation: { select: { name: true } },
+} satisfies Prisma.EmailMessageSelect;
+const EXTERNAL_MANUAL_KEY_PREFIX = "external:";
 const STALE_LOCK_MS = 10 * 60_000;
 /** A queued email this far past its time (e.g. after a long outage) is cancelled instead of sent late. */
 const MESSAGE_TTL_MS = 48 * 3600_000;
@@ -301,15 +310,19 @@ export class EmailAutomationService {
     if (!allowed.ok) return { ok: false, reason: allowed.reason };
     const unsub = type === "PROMOTIONAL" ? this.d.unsubscribeUrl(user.id) : null;
     if (type === "PROMOTIONAL" && !unsub) return { ok: false, reason: "UNSUBSCRIBE_NOT_CONFIGURED" };
-    const vars: TemplateVars = { name: user.fullName, first_name: firstName(user.fullName), email: user.email, company: user.companyName ?? "", app_name: this.d.appName, unsubscribe_url: unsub ?? "" };
+    const vars = { name: user.fullName, first_name: firstName(user.fullName), email: user.email, company: user.companyName ?? "", app_name: this.d.appName, unsubscribe_url: unsub ?? "" };
+    return { ok: true, snap: this.renderSnapshot(t, vars, type, unsub) };
+  }
+
+  private renderSnapshot(t: TemplateRow, vars: TemplateVars & { email: string }, type: EmailType, unsubscribeUrl: string | null): Snapshot {
     const r = renderEmail(t, vars, { footer: type === "PROMOTIONAL" });
-    const toEmail = normalizeEmail(user.email);
-    const listUnsubscribe = unsub ? `<${unsub}>` : null;
-    return { ok: true, snap: { toEmail, subject: r.subject, bodyHtml: r.html, bodyText: r.text, listUnsubscribe, templateType: type, contentHash: payloadHash({ toEmail, subject: r.subject, html: r.html, text: r.text, listUnsubscribe }) } };
+    const toEmail = normalizeEmail(vars.email);
+    const listUnsubscribe = unsubscribeUrl ? `<${unsubscribeUrl}>` : null;
+    return { toEmail, subject: r.subject, bodyHtml: r.html, bodyText: r.text, listUnsubscribe, templateType: type, contentHash: payloadHash({ toEmail, subject: r.subject, html: r.html, text: r.text, listUnsubscribe }) };
   }
 
   // ─── manual send ───────────────────────────────────────────────────────────
-  /** Search real Adoption accounts to pick recipients (no free-typed addresses: only people with an account). */
+  /** Search eligible Adoption accounts for the recipient picker. */
   async searchRecipients(q: string) {
     const term = q.trim();
     const where: Prisma.AdoptionUserWhereInput = { isActive: true, emailVerified: true, ...(term ? { OR: [{ email: { contains: term, mode: "insensitive" } }, { fullName: { contains: term, mode: "insensitive" } }] } : {}) };
@@ -317,13 +330,31 @@ export class EmailAutomationService {
     return users.map((u) => ({ id: u.id, name: u.fullName, email: u.email, marketingOptIn: u.marketingEmailOptIn, unsubscribed: Boolean(u.emailUnsubscribedAt) }));
   }
 
-  /** Send a template to chosen accounts now, or at `scheduledFor`. Returns what happened per person. */
-  async manualSend(input: { templateId: string; userIds: string[]; scheduledFor?: string | null }, adminId?: string) {
+  private async hasAdoptionAccount(email: string) {
+    return (await this.d.db.adoptionUser.findMany({
+      where: { email: { equals: email, mode: "insensitive" } },
+      take: 1,
+      select: { id: true },
+    })).length > 0;
+  }
+
+  /** Send a template to chosen recipients now or at `scheduledFor`. */
+  async manualSend(input: { templateId: string; userIds: string[]; externalEmail?: unknown; scheduledFor?: string | null }, adminId?: string) {
     const ids = [...new Set(input.userIds.filter((x) => typeof x === "string" && x))];
-    if (ids.length === 0) throw new EmailError("Choose at least one recipient.");
-    if (ids.length > MAX_MANUAL_RECIPIENTS) throw new EmailError(`Send to at most ${MAX_MANUAL_RECIPIENTS} people at a time.`);
+    let externalEmail: string | undefined;
+    if (input.externalEmail !== undefined) {
+      if (!isValidEmail(input.externalEmail)) throw new EmailError("Enter a valid external email address.");
+      externalEmail = normalizeEmail(input.externalEmail);
+    }
+    const count = ids.length + Number(Boolean(externalEmail));
+    if (count === 0) throw new EmailError("Choose at least one recipient.");
+    if (count > MAX_MANUAL_RECIPIENTS) throw new EmailError(`Send to at most ${MAX_MANUAL_RECIPIENTS} people at a time.`);
     const t = await this.getTemplate(input.templateId);
     if (t.status !== "ACTIVE") throw new EmailError("Only an active template can be sent.");
+    if (externalEmail) {
+      if (t.type !== "TRANSACTIONAL") throw new EmailError("External recipients require an account/service template.");
+      if (await this.hasAdoptionAccount(externalEmail)) throw new EmailError("This email belongs to an Adoption account. Use the account picker to select eligible accounts.");
+    }
     this.requireConfigured();
     const now = this.now();
     let when: Date | null = null;
@@ -335,34 +366,41 @@ export class EmailAutomationService {
       else if (when.getTime() > now.getTime() + 365 * 86_400_000) throw new EmailError("Choose a time within the next year.");
     }
     const users = await this.d.db.adoptionUser.findMany({ where: { id: { in: ids } } });
-    const results: { userId: string; email?: string; outcome: "queued" | "sent" | "skipped" | "duplicate" | "failed" | "needs_review"; reason?: string }[] = [];
-    for (const id of ids) {
+    const results: { userId?: string; email?: string; outcome: "queued" | "sent" | "skipped" | "duplicate" | "failed" | "needs_review"; reason?: string }[] = [];
+    for (const id of externalEmail ? [...ids, undefined] : ids) {
       const u = users.find((x) => x.id === id);
-      if (!u) {
+      const email = u?.email ?? (id === undefined ? externalEmail : undefined);
+      if (!email) {
         results.push({ userId: id, outcome: "skipped", reason: "UNKNOWN_RECIPIENT" });
         continue;
       }
-      const built = this.buildSnapshot(t, u, "MANUAL_SEND");
-      const common = { userId: u.id, templateId: t.id, trigger: "MANUAL_SEND" as const, scheduledFor: when ?? now, dedupeKey: manualKey(t.id, u.id, when, now.getTime()), createdById: adminId };
+      const built = u ? this.buildSnapshot(t, u, "MANUAL_SEND") : {
+        ok: true as const,
+        snap: this.renderSnapshot(t, { name: "", first_name: "", email, company: "", app_name: this.d.appName, unsubscribe_url: "" }, "TRANSACTIONAL", null),
+      };
+      const dedupeKey = id === undefined
+        ? EXTERNAL_MANUAL_KEY_PREFIX + manualKey(t.id, email, when, now.getTime())
+        : manualKey(t.id, id, when, now.getTime());
+      const common = { userId: id, templateId: t.id, trigger: "MANUAL_SEND" as const, scheduledFor: when ?? now, dedupeKey, createdById: adminId };
       let msg: EmailMessage;
       try {
         msg = await this.d.db.emailMessage.create({
           data: built.ok
             ? { ...common, ...built.snap, status: when ? "QUEUED" : "SENDING", attempts: when ? 0 : 1, lockedAt: when ? null : now }
-            : { ...common, toEmail: normalizeEmail(u.email), subject: oneLine(t.subject), status: "SKIPPED", failureReason: built.reason },
+            : { ...common, toEmail: normalizeEmail(email), subject: oneLine(t.subject), status: "SKIPPED", failureReason: built.reason },
         });
       } catch (e) {
         if (isUniqueViolation(e)) {
-          results.push({ userId: id, email: u.email, outcome: "duplicate", reason: "ALREADY_SENT_OR_QUEUED" });
+          results.push({ userId: id, email, outcome: "duplicate", reason: "ALREADY_SENT_OR_QUEUED" });
           continue;
         }
         throw e;
       }
-      if (!built.ok) results.push({ userId: id, email: u.email, outcome: "skipped", reason: built.reason });
-      else if (when) results.push({ userId: id, email: u.email, outcome: "queued" });
+      if (!built.ok) results.push({ userId: id, email, outcome: "skipped", reason: built.reason });
+      else if (when) results.push({ userId: id, email, outcome: "queued" });
       else {
         const r = await this.deliver(msg.id);
-        results.push({ userId: id, email: u.email, outcome: r.status === "SENT" ? "sent" : r.status === "UNCONFIRMED" ? "needs_review" : r.status === "QUEUED" ? "queued" : "failed", reason: r.reason });
+        results.push({ userId: id, email, outcome: r.status === "SENT" ? "sent" : r.status === "UNCONFIRMED" ? "needs_review" : r.status === "QUEUED" ? "queued" : r.status === "SKIPPED" ? "skipped" : "failed", reason: r.reason });
       }
     }
     return { results };
@@ -404,14 +442,28 @@ export class EmailAutomationService {
         skip: (page - 1) * limit,
         take: limit,
         // Content snapshots are never sent to the browser.
-        select: {
-          id: true, toEmail: true, subject: true, status: true, trigger: true, scheduledFor: true, attempts: true, sentAt: true, deliveredAt: true,
-          failureReason: true, resendId: true, isTest: true, createdAt: true, maybeAccepted: true,
-          template: { select: { name: true } }, automation: { select: { name: true } },
-        },
+        select: MESSAGE_ACTIVITY_FIELDS,
       }),
     ]);
     return { total, page, limit, items };
+  }
+
+  async getMessage(id: string) {
+    const message = await this.d.db.emailMessage.findUnique({
+      where: { id },
+      select: { ...MESSAGE_ACTIVITY_FIELDS, templateType: true, bodyHtml: true, bodyText: true },
+    });
+    if (!message) throw new EmailError("Email message not found.", 404);
+    const { bodyHtml, bodyText, ...details } = message;
+    let content: MessageContent | null = bodyHtml || bodyText ? { from: null, html: bodyHtml, text: bodyText } : null;
+    if (message.resendId && this.d.sender.retrieve) {
+      try {
+        content = (await withTimeout(this.d.sender.retrieve(message.resendId), 5_000)) ?? content;
+      } catch {
+        // Provider permission, retention, or connectivity can make the body unavailable.
+      }
+    }
+    return { ...details, content };
   }
 
   /**
@@ -579,13 +631,18 @@ export class EmailAutomationService {
       return { status: final, reason };
     };
     if (m.automationId && (!m.automation || !m.automation.isActive) && !(m.automation?.trigger === "SCHEDULED_EMAIL" && m.automation.firedAt)) return stop("CANCELLED", "AUTOMATION_OFF");
-    if (!m.userId) return stop("SKIPPED", "NO_RECIPIENT_RECORD");
-    const user = await this.d.db.adoptionUser.findUnique({ where: { id: m.userId } });
-    if (!user) return stop("SKIPPED", "UNKNOWN_RECIPIENT");
-    // Consent is judged by the type recorded when it was queued (a broadcast is always promotional), against the person's CURRENT state.
-    const ok = canEmail(effectiveType(m.trigger, m.templateType), user);
-    if (!ok.ok) return stop("SKIPPED", ok.reason);
-    if (normalizeEmail(user.email) !== m.toEmail) return stop("SKIPPED", "RECIPIENT_EMAIL_CHANGED");
+    if (m.userId) {
+      const user = await this.d.db.adoptionUser.findUnique({ where: { id: m.userId } });
+      if (!user) return stop("SKIPPED", "UNKNOWN_RECIPIENT");
+      const ok = canEmail(effectiveType(m.trigger, m.templateType), user);
+      if (!ok.ok) return stop("SKIPPED", ok.reason);
+      if (normalizeEmail(user.email) !== m.toEmail) return stop("SKIPPED", "RECIPIENT_EMAIL_CHANGED");
+    } else {
+      if (m.trigger !== "MANUAL_SEND" || m.templateType !== "TRANSACTIONAL" || !m.dedupeKey.startsWith(EXTERNAL_MANUAL_KEY_PREFIX)) {
+        return stop("SKIPPED", "NO_RECIPIENT_RECORD");
+      }
+      if (await this.hasAdoptionAccount(m.toEmail)) return stop("SKIPPED", "EXTERNAL_RECIPIENT_HAS_ACCOUNT");
+    }
     if (!m.bodyHtml || !m.bodyText || !m.contentHash) return stop("CANCELLED", "NO_SNAPSHOT");
     if (payloadHash({ toEmail: m.toEmail, subject: m.subject, html: m.bodyHtml, text: m.bodyText, listUnsubscribe: m.listUnsubscribe }) !== m.contentHash) return stop("FAILED", "CONTENT_CHANGED");
     return this.transmit(m);

@@ -705,8 +705,12 @@ export interface EmailRecipient {
   marketingOptIn: boolean;
   unsubscribed: boolean;
 }
+export interface EmailMessageDetail extends EmailMessage {
+  templateType: EmailTemplateType;
+  content: { from: string | null; html: string | null; text: string | null } | null;
+}
 export interface EmailSendResult {
-  results: { userId: string; email?: string; outcome: "queued" | "sent" | "skipped" | "duplicate" | "failed" | "needs_review"; reason?: string }[];
+  results: { userId?: string; email?: string; outcome: "queued" | "sent" | "skipped" | "duplicate" | "failed" | "needs_review"; reason?: string }[];
 }
 
 const E = "/business-admin/email";
@@ -725,7 +729,7 @@ export const updateEmailAutomation = (id: string, b: EmailAutomationInput): Prom
 export const setEmailAutomationActive = (id: string, active: boolean): Promise<EmailAutomation> => apiClient.put(`${E}/automations/${id}/active`, { active }).then((r) => r.data.data);
 export const deleteEmailAutomation = (id: string): Promise<void> => apiClient.delete(`${E}/automations/${id}`).then(() => undefined);
 export const searchEmailRecipients = (q: string): Promise<EmailRecipient[]> => apiClient.get(`${E}/recipients`, { params: { q } }).then((r) => r.data.data);
-export const sendEmailManually = (b: { templateId: string; userIds: string[]; scheduledFor?: string }): Promise<EmailSendResult> => apiClient.post(`${E}/send`, b).then((r) => r.data.data);
+export const sendEmailManually = (b: { templateId: string; userIds: string[]; externalEmail?: string; scheduledFor?: string }): Promise<EmailSendResult> => apiClient.post(`${E}/send`, b).then((r) => r.data.data);
 export const fetchScheduledEmails = (): Promise<EmailMessage[]> => apiClient.get(`${E}/scheduled`).then((r) => r.data.data);
 export const cancelScheduledEmail = (id: string): Promise<void> => apiClient.post(`${E}/messages/${id}/cancel`).then(() => undefined);
 export const retryEmail = (id: string): Promise<void> => apiClient.post(`${E}/messages/${id}/retry`).then(() => undefined);
@@ -733,3 +737,5 @@ export const retryEmail = (id: string): Promise<void> => apiClient.post(`${E}/me
 export const resolveEmail = (id: string, outcome: "SENT" | "NOT_SENT"): Promise<void> => apiClient.post(`${E}/messages/${id}/resolve`, { outcome }).then(() => undefined);
 export const fetchEmailActivity = (p: { search?: string; status?: string; page?: number; automationId?: string }): Promise<{ total: number; page: number; limit: number; items: EmailMessage[] }> =>
   apiClient.get(`${E}/activity`, { params: p }).then((r) => r.data.data);
+export const fetchEmailMessage = (id: string, signal?: AbortSignal): Promise<EmailMessageDetail> =>
+  apiClient.get(`${E}/messages/${encodeURIComponent(id)}`, { signal }).then((r) => r.data.data);
