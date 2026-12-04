@@ -81,8 +81,9 @@ export const CLARITY_CONSENT_V2_GRANTED = ["consentv2", { ad_Storage: "granted",
 
 /** Third-party tags (Google Tag Manager, Meta Pixel) that were previously loaded unconditionally. */
 export const GTM_ID = "GTM-N8M4PQML";
+/** Avatar Learning's Meta Pixel (the original one): Avatar Learning pages only. Public IDs, not secrets. */
 export const META_PIXEL_ID = "1593452955528348";
-/** AI Adoption's own Meta Pixel: fires only on AI Adoption pages (see adoptionPixelApplies). A public ID, not a secret. */
+/** AI Adoption's Meta Pixel: AI Adoption pages only (see adoptionPixelApplies). */
 export const ADOPTION_META_PIXEL_ID = "1133469496146606";
 
 /**
@@ -92,6 +93,11 @@ export const ADOPTION_META_PIXEL_ID = "1133469496146606";
 export function adoptionPixelApplies(input: { pathname: string; lastSite: "adoption" | "learning" | null }): boolean {
   if (isAdoptionRoute(input.pathname)) return true;
   return isSharedPage(input.pathname) && input.lastSite === "adoption";
+}
+
+/** The ONE Meta pixel for this page: AI Adoption's on AI Adoption pages, Avatar Learning's everywhere else. */
+export function metaPixelFor(input: { pathname: string; lastSite: "adoption" | "learning" | null }): string {
+  return adoptionPixelApplies(input) ? ADOPTION_META_PIXEL_ID : META_PIXEL_ID;
 }
 
 /** Every tracker (Clarity, Tag Manager, Meta Pixel) may run only after acceptance and only on public pages. */
