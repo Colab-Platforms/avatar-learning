@@ -1,5 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { ADOPTION_META_PIXEL_ID, adoptionPixelApplies, metaPixelFor } from "./clarityConsent.js";
 import { CLARITY_CONSENT_V2_GRANTED, CONSENT_KEY, GTM_ID, META_PIXEL_ID, clarityProjectId, shouldLoadTrackers, isPrivatePath, readConsent, shouldLoadClarity, shouldShowBanner, writeConsent } from "./clarityConsent.js";
 
 const mem = () => {
@@ -82,5 +83,39 @@ describe("clarityProjectId", () => {
     assert.equal(clarityProjectId("x/../evil"), null);
     assert.equal(clarityProjectId("a b"), null);
     assert.equal(clarityProjectId(""), null);
+  });
+});
+
+describe("AI Adoption Meta Pixel", () => {
+  it("uses the AI Adoption pixel ID", () => {
+    assert.equal(ADOPTION_META_PIXEL_ID, "1133469496146606");
+  });
+  it("one pixel per page: the new pixel on AI Adoption pages, the old (Learning) pixel only on Learning pages", () => {
+    for (const p of ["/", "/about", "/tools", "/blogs/x", "/faq", "/book-demo", "/thank-you"])
+      assert.equal(metaPixelFor({ pathname: p, lastSite: "learning" }), "1133469496146606", p);
+    for (const p of ["/learning", "/courses", "/direct2hire", "/partners", "/blog/x"])
+      assert.equal(metaPixelFor({ pathname: p, lastSite: "adoption" }), META_PIXEL_ID, p);
+    assert.equal(metaPixelFor({ pathname: "/investors", lastSite: "adoption" }), "1133469496146606");
+    assert.equal(metaPixelFor({ pathname: "/investors", lastSite: "learning" }), META_PIXEL_ID);
+  });
+  it("applies on AI Adoption pages only", () => {
+    for (const p of ["/", "/about", "/tools", "/blogs", "/blogs/some-post", "/faq", "/book-demo", "/thank-you", "/adoption/privacy-policy"])
+      assert.equal(adoptionPixelApplies({ pathname: p, lastSite: null }), true, p);
+    for (const p of ["/learning", "/learning/about", "/courses", "/direct2hire", "/partners", "/blog", "/quiz", "/webinar"])
+      assert.equal(adoptionPixelApplies({ pathname: p, lastSite: "adoption" }), false, p);
+  });
+  it("shared pages follow the site the visitor came from", () => {
+    for (const p of ["/investors", "/investors/board-of-directors", "/privacy-policy", "/terms-and-conditions"]) {
+      assert.equal(adoptionPixelApplies({ pathname: p, lastSite: "adoption" }), true, p);
+      assert.equal(adoptionPixelApplies({ pathname: p, lastSite: "learning" }), false, p);
+      assert.equal(adoptionPixelApplies({ pathname: p, lastSite: null }), false, p);
+    }
+  });
+  it("AI Adoption sign-in and account pages are private (no trackers, no banner)", () => {
+    for (const p of ["/adoption/login", "/adoption/signup", "/adoption/forgot-password", "/adoption/account"]) {
+      assert.equal(isPrivatePath(p), true, p);
+      assert.equal(shouldLoadTrackers({ pathname: p, consent: "granted" }), false, p);
+    }
+    assert.equal(isPrivatePath("/adoption/privacy-policy"), false);
   });
 });

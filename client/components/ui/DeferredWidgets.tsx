@@ -4,26 +4,12 @@ import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { getLastSite, setLastSite, siteFromThemeParam } from "@/lib/siteContext";
+import { isAdoptionRoute, isInvestorsPage, isSharedPage } from "@/lib/siteRoutes";
 
-// Routes where the chatbot / help widget / career-quiz prompt should never
-// mount (e.g. standalone prototype pages with their own dark theme/CTAs).
-// "/" is the AI Adaptation Ecosystem page; "/ai-adaption-ecosystem" now just
-// redirects there but is kept here in case anything still links to it mid-flight.
-// The whole Avatar AI Adoption site has no chatbot / help bubble / quiz prompt
-// (those belong to Avatar Learning): its own routes are listed here.
-const EXCLUDED_PATHS = ["/", "/about", "/tools", "/blogs", "/insights", "/thank-you", "/faq", "/book-demo"];
-// /admin-adaption is the internal Business Admin: no public-site chatbot, help bubble or quiz prompt there.
-const EXCLUDED_PATH_PREFIXES = ["/ai-adaption-ecosystem", "/admin-adaption", "/adoption/", "/blogs/", "/insights/"];
-// Pages shared with Avatar Learning (/investors/*, legal pages): they belong to whichever
-// site the visitor came from (lib/siteContext), so they read the recorded site and never
-// overwrite it. Old /investors?theme=dark|light links still say which site.
-const SHARED_INVESTORS_PREFIX = "/investors";
-const SHARED_LEGAL_PATHS = ["/privacy-policy", "/terms-and-conditions"];
-
-function isAdoptionRoute(pathname: string) {
-  if (EXCLUDED_PATHS.includes(pathname) || EXCLUDED_PATH_PREFIXES.some((p) => pathname.startsWith(p))) return true;
-  return pathname === "/adoption";
-}
+// The whole Avatar AI Adoption site (lib/siteRoutes) has no chatbot / help bubble / quiz prompt
+// (those belong to Avatar Learning). Pages shared with Avatar Learning (/investors/*, legal pages)
+// belong to whichever site the visitor came from (lib/siteContext), so they read the recorded site
+// and never overwrite it. Old /investors?theme=dark|light links still say which site.
 
 // These three widgets (chatbot, help bubble, career-quiz prompt) are global
 // but not part of first paint — none of them are visible until the user has
@@ -49,22 +35,20 @@ type IdleWindow = Window & {
 export function DeferredWidgets() {
   const pathname = usePathname() ?? "";
   // Paths alone decide most routes on the first render (no flash on Adoption pages).
-  const pathExcluded =
-    EXCLUDED_PATHS.includes(pathname) || EXCLUDED_PATH_PREFIXES.some((prefix) => pathname.startsWith(prefix)) || pathname === "/adoption";
+  const pathExcluded = isAdoptionRoute(pathname);
   // Shared pages (investors, legal) depend on the recorded site, read from window in an effect —
   // useSearchParams here would need a Suspense boundary in the root layout.
   const [contextExcluded, setContextExcluded] = useState<boolean | null>(null);
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    const shared = SHARED_LEGAL_PATHS.includes(pathname) || pathname.startsWith(SHARED_INVESTORS_PREFIX);
-    if (!shared) {
+    if (!isSharedPage(pathname)) {
       const adoption = isAdoptionRoute(pathname);
       setLastSite(adoption ? "adoption" : "learning");
       setContextExcluded(adoption);
       return;
     }
-    const legacy = pathname.startsWith(SHARED_INVESTORS_PREFIX)
+    const legacy = isInvestorsPage(pathname)
       ? siteFromThemeParam(new URLSearchParams(window.location.search).get("theme"))
       : null;
     setContextExcluded((legacy ?? getLastSite()) === "adoption");

@@ -3,10 +3,11 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { getLastSite } from "@/lib/siteContext";
 import {
   CLARITY_CONSENT_V2_GRANTED,
+  metaPixelFor,
   GTM_ID,
-  META_PIXEL_ID,
   clarityProjectId,
   isPrivatePath,
   readConsent,
@@ -82,10 +83,39 @@ function injectMarketingTags() {
     fbq.loaded = true;
     fbq.version = "2.0";
     fbq.queue = [];
+    // Page views are sent by trackMetaPageView on every route change, so the pixel's own automatic history
+    // tracking is switched off; otherwise client-side navigations would be counted twice.
+    fbq.disablePushState = true;
     addScript("meta-pixel-loader", "https://connect.facebook.net/en_US/fbevents.js");
-    fbq("init", META_PIXEL_ID);
-    fbq("track", "PageView");
+    // No init here: trackMetaPageView initialises the ONE pixel of the site being browsed (lib/clarityConsent metaPixelFor).
   }
+}
+
+// Module level so React re-renders and Strict Mode's double effects can never initialise twice or send a second
+// PageView for the same page. A tab only ever holds one pixel: AI Adoption's or Avatar Learning's.
+let pixelInTab: string | null = null;
+let lastMetaPageView: string | null = null;
+
+/**
+ * One PageView per page (first load and each client-side navigation) to the pixel of the site being browsed.
+ * Moving between the two sites inside one tab reloads the page once, so the other site's pixel is gone (Meta has no
+ * way to remove an initialised pixel) and its Lead/Purchase events can never reach the wrong pixel.
+ */
+function trackMetaPageView(pathname: string) {
+  const fbq = (window as TrackerWindow).fbq as ((...a: unknown[]) => void) | undefined;
+  if (!fbq) return;
+  const pixel = metaPixelFor({ pathname, lastSite: getLastSite() });
+  if (pixelInTab && pixelInTab !== pixel) {
+    window.location.reload();
+    return;
+  }
+  if (!pixelInTab) {
+    fbq("init", pixel);
+    pixelInTab = pixel;
+  }
+  if (lastMetaPageView === pathname) return;
+  lastMetaPageView = pathname;
+  fbq("trackSingle", pixel, "PageView");
 }
 
 /**
@@ -108,6 +138,7 @@ export function AnalyticsConsent() {
     if (!ready) return;
     if (shouldLoadTrackers({ pathname, consent })) {
       injectMarketingTags();
+      if (pathname) trackMetaPageView(pathname);
       if (shouldLoadClarity({ pathname, consent, projectId: PROJECT_ID }) && PROJECT_ID) injectClarity(PROJECT_ID);
       loaded.current = true;
     } else if (loaded.current && isPrivatePath(pathname)) {

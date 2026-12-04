@@ -31,6 +31,11 @@ const nextConfig: NextConfig = {
       { source: "/adoption/book-demo", destination: "/book-demo", permanent: true },
       // The AI Adoption About page moved to /about (Avatar Learning's About is now /learning/about).
       { source: "/adoption/about", destination: "/about", permanent: true },
+      // Homepage aliases: one homepage URL (https://www.avatarindia.com/). /index is Next's built-in alias of "/";
+      // /ai-adaption-ecosystem was the old Adoption landing URL (its page also redirects, but only with a 307).
+      // /home is deliberately NOT here: it is a separate, noindexed revamp design (see rewrites above).
+      { source: "/index", destination: "/", permanent: true },
+      { source: "/ai-adaption-ecosystem", destination: "/", permanent: true },
     ];
   },
   // Keep private, transactional and utility pages out of search results. A header (rather than robots.txt
