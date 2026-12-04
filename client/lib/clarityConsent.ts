@@ -7,6 +7,8 @@
  *  - Clarity runs only after the visitor accepted analytics. No decision or "decline" means it is never loaded.
  */
 
+import { isAdoptionRoute, isSharedPage } from "./siteRoutes";
+
 export const CONSENT_KEY = "avatar-analytics-consent";
 export type ConsentChoice = "granted" | "denied";
 
@@ -32,6 +34,11 @@ export const PRIVATE_PREFIXES = [
   "/partner-dashboard",
   "/onboarded",
   "/complete-profile",
+  // AI Adoption sign-in and account pages (the list above only matched Avatar Learning's /login, /signup, ...).
+  "/adoption/login",
+  "/adoption/signup",
+  "/adoption/forgot-password",
+  "/adoption/account",
 ];
 
 export function isPrivatePath(pathname: string | null | undefined): boolean {
@@ -75,6 +82,17 @@ export const CLARITY_CONSENT_V2_GRANTED = ["consentv2", { ad_Storage: "granted",
 /** Third-party tags (Google Tag Manager, Meta Pixel) that were previously loaded unconditionally. */
 export const GTM_ID = "GTM-N8M4PQML";
 export const META_PIXEL_ID = "1593452955528348";
+/** AI Adoption's own Meta Pixel: fires only on AI Adoption pages (see adoptionPixelApplies). A public ID, not a secret. */
+export const ADOPTION_META_PIXEL_ID = "1133469496146606";
+
+/**
+ * Should the AI Adoption pixel get this page view? AI Adoption routes always; shared pages (/investors, legal)
+ * only when the visitor came from AI Adoption (same rule as their styling, lib/siteContext). Avatar Learning never.
+ */
+export function adoptionPixelApplies(input: { pathname: string; lastSite: "adoption" | "learning" | null }): boolean {
+  if (isAdoptionRoute(input.pathname)) return true;
+  return isSharedPage(input.pathname) && input.lastSite === "adoption";
+}
 
 /** Every tracker (Clarity, Tag Manager, Meta Pixel) may run only after acceptance and only on public pages. */
 export function shouldLoadTrackers(input: { pathname: string | null | undefined; consent: ConsentChoice | null }): boolean {

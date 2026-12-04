@@ -3,8 +3,11 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { getLastSite } from "@/lib/siteContext";
 import {
+  ADOPTION_META_PIXEL_ID,
   CLARITY_CONSENT_V2_GRANTED,
+  adoptionPixelApplies,
   GTM_ID,
   META_PIXEL_ID,
   clarityProjectId,
@@ -82,9 +85,33 @@ function injectMarketingTags() {
     fbq.loaded = true;
     fbq.version = "2.0";
     fbq.queue = [];
+    // Page views are sent by trackMetaPageView on every route change (each pixel separately), so the pixel's own
+    // automatic history tracking is switched off; otherwise client-side navigations would be counted twice.
+    fbq.disablePushState = true;
     addScript("meta-pixel-loader", "https://connect.facebook.net/en_US/fbevents.js");
     fbq("init", META_PIXEL_ID);
-    fbq("track", "PageView");
+  }
+}
+
+// Module level so React re-renders and Strict Mode's double effects can never send a second PageView for the same page.
+let lastMetaPageView: string | null = null;
+let adoptionPixelReady = false;
+
+/**
+ * One PageView per page (first load and each client-side navigation). The site-wide pixel gets every public page,
+ * as before; the AI Adoption pixel (initialised on the first AI Adoption page) only AI Adoption pages.
+ */
+function trackMetaPageView(pathname: string) {
+  const fbq = (window as TrackerWindow).fbq as ((...a: unknown[]) => void) | undefined;
+  if (!fbq || lastMetaPageView === pathname) return;
+  lastMetaPageView = pathname;
+  fbq("trackSingle", META_PIXEL_ID, "PageView");
+  if (adoptionPixelApplies({ pathname, lastSite: getLastSite() })) {
+    if (!adoptionPixelReady) {
+      fbq("init", ADOPTION_META_PIXEL_ID);
+      adoptionPixelReady = true;
+    }
+    fbq("trackSingle", ADOPTION_META_PIXEL_ID, "PageView");
   }
 }
 
@@ -108,6 +135,7 @@ export function AnalyticsConsent() {
     if (!ready) return;
     if (shouldLoadTrackers({ pathname, consent })) {
       injectMarketingTags();
+      if (pathname) trackMetaPageView(pathname);
       if (shouldLoadClarity({ pathname, consent, projectId: PROJECT_ID }) && PROJECT_ID) injectClarity(PROJECT_ID);
       loaded.current = true;
     } else if (loaded.current && isPrivatePath(pathname)) {
