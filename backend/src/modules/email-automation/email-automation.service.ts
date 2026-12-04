@@ -339,12 +339,17 @@ export class EmailAutomationService {
   }
 
   /** Send a template to chosen recipients now or at `scheduledFor`. */
-  async manualSend(input: { templateId: string; userIds: string[]; externalEmail?: unknown; scheduledFor?: string | null }, adminId?: string) {
+  async manualSend(input: { templateId: string; userIds: string[]; externalEmail?: unknown; externalName?: unknown; scheduledFor?: string | null }, adminId?: string) {
     const ids = [...new Set(input.userIds.filter((x) => typeof x === "string" && x))];
     let externalEmail: string | undefined;
+    let externalName = "";
     if (input.externalEmail !== undefined) {
       if (!isValidEmail(input.externalEmail)) throw new EmailError("Enter a valid external email address.");
       externalEmail = normalizeEmail(input.externalEmail);
+      if (input.externalName !== undefined) {
+        externalName = typeof input.externalName === "string" ? oneLine(input.externalName) : "";
+        if (!externalName || externalName.length > 120) throw new EmailError("Enter an external recipient name of up to 120 characters.");
+      }
     }
     const count = ids.length + Number(Boolean(externalEmail));
     if (count === 0) throw new EmailError("Choose at least one recipient.");
@@ -376,7 +381,7 @@ export class EmailAutomationService {
       }
       const built = u ? this.buildSnapshot(t, u, "MANUAL_SEND") : {
         ok: true as const,
-        snap: this.renderSnapshot(t, { name: "", first_name: "", email, company: "", app_name: this.d.appName, unsubscribe_url: "" }, "TRANSACTIONAL", null),
+        snap: this.renderSnapshot(t, { name: externalName, first_name: firstName(externalName), email, company: "", app_name: this.d.appName, unsubscribe_url: "" }, "TRANSACTIONAL", null),
       };
       const dedupeKey = id === undefined
         ? EXTERNAL_MANUAL_KEY_PREFIX + manualKey(t.id, email, when, now.getTime())

@@ -74,7 +74,13 @@ export function createEmailAutomationController(svc: EmailAutomationService) {
     recipients: wrap((req) => svc.searchRecipients(String(req.query.q ?? "").slice(0, 100))),
     manualSend: wrap((req) => {
       const b = readBody(req);
-      return svc.manualSend({ templateId: String(b.templateId ?? ""), userIds: Array.isArray(b.userIds) ? (b.userIds as string[]) : [], externalEmail: b.externalEmail, scheduledFor: typeof b.scheduledFor === "string" ? b.scheduledFor : null }, adminId(req));
+      return svc.manualSend({
+        templateId: String(b.templateId ?? ""),
+        userIds: Array.isArray(b.userIds) ? (b.userIds as string[]) : [],
+        externalEmail: b.externalEmail,
+        externalName: b.externalName,
+        scheduledFor: typeof b.scheduledFor === "string" ? b.scheduledFor : null,
+      }, adminId(req));
     }),
 
     scheduled: wrap(() => svc.listScheduled()),

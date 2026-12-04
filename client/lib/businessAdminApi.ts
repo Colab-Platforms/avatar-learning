@@ -729,7 +729,7 @@ export const updateEmailAutomation = (id: string, b: EmailAutomationInput): Prom
 export const setEmailAutomationActive = (id: string, active: boolean): Promise<EmailAutomation> => apiClient.put(`${E}/automations/${id}/active`, { active }).then((r) => r.data.data);
 export const deleteEmailAutomation = (id: string): Promise<void> => apiClient.delete(`${E}/automations/${id}`).then(() => undefined);
 export const searchEmailRecipients = (q: string): Promise<EmailRecipient[]> => apiClient.get(`${E}/recipients`, { params: { q } }).then((r) => r.data.data);
-export const sendEmailManually = (b: { templateId: string; userIds: string[]; externalEmail?: string; scheduledFor?: string }): Promise<EmailSendResult> => apiClient.post(`${E}/send`, b).then((r) => r.data.data);
+export const sendEmailManually = (b: { templateId: string; userIds: string[]; externalEmail?: string; externalName?: string; scheduledFor?: string }): Promise<EmailSendResult> => apiClient.post(`${E}/send`, b).then((r) => r.data.data);
 export const fetchScheduledEmails = (): Promise<EmailMessage[]> => apiClient.get(`${E}/scheduled`).then((r) => r.data.data);
 export const cancelScheduledEmail = (id: string): Promise<void> => apiClient.post(`${E}/messages/${id}/cancel`).then(() => undefined);
 export const retryEmail = (id: string): Promise<void> => apiClient.post(`${E}/messages/${id}/retry`).then(() => undefined);

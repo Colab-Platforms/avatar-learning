@@ -124,6 +124,7 @@ function SendDialog({ template, onClose }: { template: EmailTemplate; onClose: (
   const [picked, setPicked] = useState<Record<string, string>>({});
   const [sendAnyway, setSendAnyway] = useState(false);
   const [externalAddress, setExternalAddress] = useState("");
+  const [externalRecipientName, setExternalRecipientName] = useState("");
   const [when, setWhen] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [summary, setSummary] = useState<string[] | null>(null);
@@ -135,10 +136,11 @@ function SendDialog({ template, onClose }: { template: EmailTemplate; onClose: (
   const promo = template.type === "PROMOTIONAL";
   const ids = Object.keys(picked);
   const externalEmail = !promo && sendAnyway ? externalAddress.trim() : undefined;
+  const externalName = externalEmail === undefined ? undefined : externalRecipientName.trim();
   const count = ids.length + Number(Boolean(externalEmail));
 
   const send = useMutation({
-    mutationFn: () => sendEmailManually({ templateId: template.id, userIds: ids, externalEmail, scheduledFor: localToIso(when) }),
+    mutationFn: () => sendEmailManually({ templateId: template.id, userIds: ids, externalEmail, externalName, scheduledFor: localToIso(when) }),
     onSuccess: (r) => {
       void qc.invalidateQueries({ queryKey: ["email"] });
       const lines = r.results.map((x) => `${x.email ?? x.userId}: ${x.outcome === "needs_review" ? "needs review (outcome unknown, check Resend)" : x.outcome}${x.reason ? ` (${reasonText(x.reason)})` : ""}`);
@@ -148,7 +150,7 @@ function SendDialog({ template, onClose }: { template: EmailTemplate; onClose: (
     },
     onError: (e) => setError(describeApiError(e)),
   });
-  const canSend = count > 0 && count <= 25 && externalEmail !== "" && !send.isPending;
+  const canSend = count > 0 && count <= 25 && externalEmail !== "" && externalName !== "" && !send.isPending;
 
   return (
     <Modal title={`Send “${template.name}”`} label="Send email" onClose={onClose}>
@@ -193,10 +195,16 @@ function SendDialog({ template, onClose }: { template: EmailTemplate; onClose: (
                 Send anyway to an address without an Adoption account
               </label>
               {sendAnyway && (
-                <label className="grid gap-1 text-xs text-white/60">
-                  External email address
-                  <input type="email" className={inputCls} value={externalAddress} onChange={(e) => setExternalAddress(e.target.value)} maxLength={254} required />
-                </label>
+                <>
+                  <label className="grid gap-1 text-xs text-white/60">
+                    Recipient name
+                    <input className={inputCls} value={externalRecipientName} onChange={(e) => setExternalRecipientName(e.target.value)} maxLength={120} required />
+                  </label>
+                  <label className="grid gap-1 text-xs text-white/60">
+                    External email address
+                    <input type="email" className={inputCls} value={externalAddress} onChange={(e) => setExternalAddress(e.target.value)} maxLength={254} required />
+                  </label>
+                </>
               )}
             </div>
           )}

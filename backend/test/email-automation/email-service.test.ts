@@ -397,10 +397,10 @@ describe("manual send", () => {
     await assert.rejects(() => reader.getMessage("missing-id"), { status: 404 });
   });
 
-  it("schedules an external transactional recipient and deduplicates the normalized address", async () => {
+  it("personalizes scheduled external emails and deduplicates the normalized address", async () => {
     const t = await template();
     const scheduledFor = new Date(db.now().getTime() + 2 * HOUR).toISOString();
-    const request = { templateId: t.id, userIds: [], scheduledFor };
+    const request = { templateId: t.id, userIds: [], scheduledFor, externalName: "  Maya & Chen  " };
     const first = await svc.manualSend({ ...request, externalEmail: " Guest@Example.com " });
     assert.equal(first.results[0].outcome, "queued");
     const second = await svc.manualSend({ ...request, externalEmail: "guest@example.com" });
@@ -408,6 +408,17 @@ describe("manual send", () => {
     db.advance(2 * HOUR);
     await svc.processDue();
     assert.deepEqual(sent.map((m) => m.to), ["guest@example.com"]);
+    assert.equal(sent[0].subject, "Welcome Maya");
+    assert.match(sent[0].html, /Hi Maya &amp; Chen/);
+    assert.match(sent[0].text, /Hi Maya & Chen/);
+  });
+
+  it("personalizes an immediate external send alongside a listed recipient", async () => {
+    const listed = await user({ fullName: "Alex Rivera" });
+    const t = await template({ htmlBody: "<p>Dear {{name}}</p>" });
+    const request = { templateId: t.id, userIds: [listed.id], externalEmail: "guest@example.com", externalName: "Maya Chen" };
+    await svc.manualSend(request);
+    assert.deepEqual(sent.map((message) => message.text), ["Dear Alex Rivera", "Dear Maya Chen"]);
   });
 
   it("rejects external sends for promotional templates and existing accounts", async () => {
