@@ -291,10 +291,20 @@ export function DemoRequestForm({ prefill, initialTools = [] }: { prefill?: Pref
                 <input required name="email" type="email" placeholder="you@company.com" defaultValue={prefill?.email ?? ""} style={fieldStyle} onFocus={onFocusGlow} onBlur={onBlurGlow} />
               </label>
               <label style={labelStyle}>
-                <span>
-                  Phone <span style={{ color: "#8a939e" }}>(optional)</span>
-                </span>
-                <input name="phone" type="tel" placeholder="+91" style={fieldStyle} onFocus={onFocusGlow} onBlur={onBlurGlow} />
+                Phone
+                <input
+                  required
+                  name="phone"
+                  type="tel"
+                  inputMode="tel"
+                  autoComplete="tel"
+                  placeholder="+91"
+                  pattern="\+?[0-9 \(\)\-]{7,20}"
+                  title="Enter a valid phone number (7 to 20 digits; +, spaces, brackets and dashes allowed)."
+                  style={fieldStyle}
+                  onFocus={onFocusGlow}
+                  onBlur={onBlurGlow}
+                />
               </label>
               <label style={labelStyle}>
                 Your Role
