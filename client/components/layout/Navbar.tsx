@@ -283,7 +283,7 @@ export function Navbar({
               }
             >
               <span className={cn(pillStyles.hoverPillLabel, "bg-gradient-to-r from-white to-[#8fe9f2] bg-clip-text text-transparent")}>
-                AI Adaptation
+                AI Adoption
               </span>
             </Link>
             {user ? (
@@ -553,7 +553,7 @@ export function Navbar({
                          transition-all duration-200"
             >
               <span className="bg-gradient-to-r from-white to-[#8fe9f2] bg-clip-text text-transparent">
-                AI Adaptation
+                AI Adoption
               </span>
             </Link>
             {user ? (
