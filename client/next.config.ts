@@ -29,6 +29,7 @@ const nextConfig: NextConfig = {
       { source: "/insights/:slug", destination: "/blogs/:slug", permanent: true },
       // Book a Demo moved to its clean URL; the query (e.g. ?tools=CRM) is kept automatically.
       { source: "/adoption/book-demo", destination: "/book-demo", permanent: true },
+      { source: "/book-a-demo", destination: "/book-demo", permanent: true },
       // The AI Adoption About page moved to /about (Avatar Learning's About is now /learning/about).
       { source: "/adoption/about", destination: "/about", permanent: true },
       // Homepage aliases: one homepage URL (https://www.avatarindia.com/). /index is Next's built-in alias of "/";

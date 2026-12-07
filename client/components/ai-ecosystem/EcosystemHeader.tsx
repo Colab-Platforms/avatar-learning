@@ -115,9 +115,9 @@ export function EcosystemHeader() {
     [pathname, router],
   );
 
-  // Book a Demo: bring the enquiry form itself into view (not just the section
-  // heading), then put the cursor in its first field so the visitor can type.
-  // On pages without the form, the link's href opens /#demo-form instead.
+  // Links to /#demo-form (blog article footers): bring the homepage enquiry form itself into
+  // view (not just the section heading), then put the cursor in its first field.
+  // The navbar Book a Demo button does not use this: it opens /book-demo.
   const goToDemoForm = useCallback((card: HTMLElement) => {
     // The card fades in sliding up (a translateY), so aim at where it ends up,
     // not where it is mid-animation.
@@ -135,17 +135,6 @@ export function EcosystemHeader() {
       window.setTimeout(() => card.querySelector<HTMLInputElement>("form input")?.focus({ preventScroll: true }), smooth ? 350 : 0);
     }, smooth ? 800 : 0);
   }, []);
-
-  const onDemoClick = useCallback(
-    (e: React.MouseEvent<HTMLAnchorElement>) => {
-      const card = document.getElementById(DEMO_HREF.slice(1));
-      if (!card) return;
-      e.preventDefault();
-      setMenuOpen(false);
-      goToDemoForm(card);
-    },
-    [goToDemoForm],
-  );
 
   // Logo: always links to "/" (no "#top" in the address bar). On the homepage it
   // just scrolls back up, and drops any section hash so the URL is the clean root.
@@ -321,10 +310,10 @@ export function EcosystemHeader() {
               </Link>
             </div>
             */}
-            <a
-              // Homepage: scrolls to the form on the page (onDemoClick). Elsewhere: the Book a Demo page.
-              href={pathname === "/" ? `/${DEMO_HREF}` : "/book-demo"}
-              onClick={onDemoClick}
+            <Link
+              // Always opens the dedicated Book a Demo page (the same enquiry form, shown straight away), on every page.
+              href="/book-demo"
+              onClick={() => setMenuOpen(false)}
               className="nav-demo"
               style={{
                 display: "inline-flex",
@@ -355,7 +344,7 @@ export function EcosystemHeader() {
               }}
             >
               Book a Demo
-            </a>
+            </Link>
             {/* Login: secondary to Book a Demo. Desktop only here; on smaller screens it's in the menu. */}
             {signedInUser && (
               <div className="nav-desktop-only">
