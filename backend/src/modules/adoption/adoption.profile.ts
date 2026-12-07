@@ -8,6 +8,7 @@ import STATUS_CODES from "@/utils/statusCodes.js";
 import { ApiError } from "@/utils/ApiError.js";
 import { logger } from "@/utils/logger.js";
 import { ContactService } from "@/modules/contact/contact.service.js";
+import { googleSheetsService } from "@/services/googleSheets.service.js";
 import { emitDemoRequested } from "@/modules/email-automation/email.emit.js";
 import { saveDemoRequest } from "./adoption-demo.store.js";
 import { emitAutomationEvent, toWaPhone } from "@/modules/business-admin/automation.emit.js";
@@ -201,6 +202,12 @@ demoRouter.post(
       sendResponse(res, true, receipt, "Demo request received.", STATUS_CODES.CREATED);
       return;
     }
+    const toolNames = request.tools.map(productName).join(", ");
+    void googleSheetsService.appendAdoptionLead({
+      ...request,
+      requestedProducts: toolNames,
+      whatsappConsent: v.whatsappConsent === true,
+    });
     // WhatsApp automation hook (demo.requested): only after the request is saved. Fire-and-forget and a no-op unless
     // WHATSAPP_AUTOMATION_ENABLED=true, so it can never fail or slow the customer's submission. The engine still enforces
     // recorded opt-in, the 24-hour window and approved templates. The request id is the event id (one message per request).
@@ -216,13 +223,12 @@ demoRouter.post(
         phone: v.phone,
         // Only a ticked consent box is recorded as opt-in; without it the engine skips with OPT_IN_REQUIRED (visible in Automation history).
         optIn: v.whatsappConsent ? { evidence: `demo request ${request.id}`, name: v.name, email: v.email, company: v.company || null } : undefined,
-        fields: { name: v.name, email: v.email, company: v.company || "", tools: v.tools.map(productName).join(", ") },
+        fields: { name: v.name, email: v.email, company: v.company || "", tools: toolNames },
       });
     }
     // Account-based follow-ups retain their verified-account recipient rules.
     if (userId) emitDemoRequested(userId, request.id);
     // Same request in the existing Contacts inbox, so the sales workflow is unchanged.
-    const toolNames = v.tools.map(productName).join(", ");
     await contactService
       .submit({
         name: v.name,

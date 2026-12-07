@@ -6,6 +6,20 @@ const ENROLLMENTS_SHEET = "Enrollments";
 const WEBINAR_SHEET = "Webinar Registrations";
 const QUIZ_ASSESSMENT_SHEET = "quiz-assessment";
 const ABANDONED_CHECKOUT_SHEET = "Abandoned Checkouts";
+const ADOPTION_LEAD_SHEET = "Adoption-lead";
+const ADOPTION_LEAD_HEADERS = [
+  "Submitted At (IST)",
+  "Name",
+  "Work Email",
+  "Phone",
+  "Company",
+  "Role",
+  "Company Size",
+  "Requested Products",
+  "Custom Tool Requirements",
+  "How Can We Help?",
+  "WhatsApp Opt-In",
+];
 const ABANDONED_CHECKOUT_HEADERS = [
   "Name",
   "Email",
@@ -48,6 +62,21 @@ export type SheetsLeadInput = {
   country: string;
   paymentCompleted: boolean;
   createdAt: Date;
+};
+
+export type SheetsAdoptionLeadInput = {
+  id: string;
+  createdAt: Date;
+  name: string;
+  email: string;
+  phone: string | null;
+  company: string | null;
+  role: string;
+  companySize: string;
+  requestedProducts: string;
+  customRequirement: string | null;
+  message: string | null;
+  whatsappConsent: boolean;
 };
 
 export type SheetsEnrollmentInput = {
@@ -137,6 +166,10 @@ function formatAmount(amountPaise: number): string {
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function sheetRange(sheetName: string, range: string): string {
+  return `'${sheetName.replaceAll("'", "''")}'!${range}`;
 }
 
 function logSyncSuccess(
@@ -288,23 +321,26 @@ class GoogleSheetsService {
     spreadsheetId: string,
     sheetName: string,
     headers: string[],
+    requireMatchingHeaders = false,
   ): Promise<void> {
     const cacheKey = `${spreadsheetId}:${sheetName}`;
     if (this.headerVerifiedSheetIds.has(cacheKey)) return;
 
     const res = await sheets.spreadsheets.values.get({
       spreadsheetId,
-      range: `${sheetName}!A1:1`,
+      range: sheetRange(sheetName, "A1:1"),
     });
 
     const firstRow = res.data.values?.[0];
     if (!firstRow || firstRow.length === 0) {
       await sheets.spreadsheets.values.update({
         spreadsheetId,
-        range: `${sheetName}!A1`,
+        range: sheetRange(sheetName, "A1"),
         valueInputOption: "RAW",
         requestBody: { values: [headers] },
       });
+    } else if (requireMatchingHeaders && (firstRow.length !== headers.length || headers.some((header, index) => firstRow[index] !== header))) {
+      throw new Error("Sheet headers do not match.");
     }
 
     this.headerVerifiedSheetIds.add(cacheKey);
@@ -314,7 +350,7 @@ class GoogleSheetsService {
     sheetName: string,
     values: string[],
     headers?: string[],
-    autoCreateSheet = false,
+    options: { autoCreateSheet?: boolean; retryOnlyRateLimits?: boolean; requireMatchingHeaders?: boolean } = {},
   ): Promise<void> {
     const client = await this.getClient();
     if (!client) {
@@ -327,10 +363,10 @@ class GoogleSheetsService {
       sheets,
       spreadsheetId,
       sheetName,
-      autoCreateSheet,
+      options.autoCreateSheet,
     );
     if (headers) {
-      await this.ensureHeaderRow(sheets, spreadsheetId, sheetName, headers);
+      await this.ensureHeaderRow(sheets, spreadsheetId, sheetName, headers, options.requireMatchingHeaders);
     }
 
     let lastError: unknown;
@@ -339,13 +375,16 @@ class GoogleSheetsService {
       try {
         await sheets.spreadsheets.values.append({
           spreadsheetId,
-          range: `${sheetName}!A:Z`,
+          range: sheetRange(sheetName, "A:Z"),
           valueInputOption: "RAW",
           insertDataOption: "INSERT_ROWS",
           requestBody: { values: [values] },
         });
         return;
       } catch (err) {
+        // Without a request ID in the worksheet, retry only a definite rate-limit rejection.
+        const status = (err as { response?: { status?: number } } | null)?.response?.status;
+        if (options.retryOnlyRateLimits && status !== 429) throw err;
         lastError = err;
         if (attempt < MAX_RETRIES) {
           await sleep(RETRY_DELAY_MS * (attempt + 1));
@@ -395,6 +434,32 @@ class GoogleSheetsService {
       logSyncSuccess("Lead", lead.email, LEADS_SHEET);
     } catch (err) {
       logSyncFailure("Lead", lead.email, err);
+    }
+  }
+
+  /** Mirror a persisted Book a Demo request into the sales team's existing tab. */
+  async appendAdoptionLead(lead: SheetsAdoptionLeadInput): Promise<void> {
+    try {
+      await this.appendRow(ADOPTION_LEAD_SHEET, [
+        formatDate(lead.createdAt),
+        lead.name,
+        lead.email,
+        lead.phone ?? "",
+        lead.company ?? "",
+        lead.role,
+        lead.companySize,
+        lead.requestedProducts,
+        lead.customRequirement ?? "",
+        lead.message ?? "",
+        formatBoolean(lead.whatsappConsent),
+      ], ADOPTION_LEAD_HEADERS, { retryOnlyRateLimits: true, requireMatchingHeaders: true });
+    } catch (error) {
+      // The booking is already saved. Avoid logging form answers or the Google SDK request.
+      const status = (error as { response?: { status?: unknown } } | null)?.response?.status;
+      const tabMissing = error instanceof Error && error.message.startsWith("Sheet tab ");
+      const headersMismatch = error instanceof Error && error.message === "Sheet headers do not match.";
+      const reason = tabMissing ? "tab missing" : headersMismatch ? "unexpected headers" : typeof status === "number" ? `HTTP ${status}` : "Sheets unavailable";
+      console.error(`[Google Sheets] Adoption lead ${lead.id} failed to sync (${reason}).`);
     }
   }
 
@@ -459,7 +524,7 @@ class GoogleSheetsService {
           formatDate(input.lastAttemptAt),
         ],
         ABANDONED_CHECKOUT_HEADERS,
-        true, // auto-create the tab on first write
+        { autoCreateSheet: true },
       );
       logSyncSuccess("Abandoned Checkout", input.email, ABANDONED_CHECKOUT_SHEET);
     } catch (err) {

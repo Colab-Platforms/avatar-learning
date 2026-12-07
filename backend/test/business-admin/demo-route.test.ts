@@ -1,4 +1,4 @@
-import { after, before, beforeEach, describe, it } from "node:test";
+import { after, before, beforeEach, describe, it, mock } from "node:test";
 import assert from "node:assert/strict";
 import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
@@ -7,11 +7,14 @@ import type { Server } from "node:http";
 // fake Prisma client. DATABASE_URL points at a dead port first so a forgotten query fails instantly; the WhatsApp trigger and the
 // opt-in recorder are replaced by recorders, so nothing can reach Meta or a database. fetch is only allowed to reach 127.0.0.1.
 const saved: Record<string, string | undefined> = {};
-for (const k of ["DATABASE_URL", "WHATSAPP_AUTOMATION_ENABLED", "EMAIL_AUTOMATION_ENABLED", "JWT_SECRET"]) saved[k] = process.env[k];
+for (const k of ["DATABASE_URL", "WHATSAPP_AUTOMATION_ENABLED", "EMAIL_AUTOMATION_ENABLED", "JWT_SECRET", "GOOGLE_SHEET_ID", "GOOGLE_SERVICE_ACCOUNT_EMAIL", "GOOGLE_PRIVATE_KEY"]) saved[k] = process.env[k];
 process.env.DATABASE_URL = "postgresql://nobody:nobody@127.0.0.1:1/none";
 process.env.WHATSAPP_AUTOMATION_ENABLED = "true";
 process.env.EMAIL_AUTOMATION_ENABLED = "false";
 process.env.JWT_SECRET = "test_jwt_secret_not_real_0123456789";
+process.env.GOOGLE_SHEET_ID = "test-spreadsheet";
+process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL = "sheets@example.test";
+process.env.GOOGLE_PRIVATE_KEY = "test-key";
 const realFetch = globalThis.fetch;
 globalThis.fetch = ((url: unknown, init?: RequestInit) => {
   if (String(url).startsWith("http://127.0.0.1:")) return realFetch(url as string, init);
@@ -19,6 +22,7 @@ globalThis.fetch = ((url: unknown, init?: RequestInit) => {
 }) as typeof fetch;
 
 const { default: express } = await import("express");
+const { google } = await import("googleapis");
 const { default: prisma } = await import("../../prisma.js");
 const { demoRouter, ROLES, COMPANY_SIZES } = await import("../../src/modules/adoption/adoption.profile.js");
 const { setAutomationTrigger, setOptInRecorder } = await import("../../src/modules/business-admin/automation.emit.js");
@@ -29,6 +33,23 @@ let contactCopies = 0;
 const triggers: any[] = [];
 const optIns: any[] = [];
 const order: string[] = [];
+const sheetAppends: any[] = [];
+const sheetHeaders: any[] = [];
+let loseSheetsResponse = false;
+const fakeSheets = () => ({
+  spreadsheets: {
+    get: async () => ({ data: { sheets: [{ properties: { title: "Adoption-lead" } }] } }),
+    values: {
+      get: async () => ({ data: {} }),
+      update: async (input: unknown) => { sheetHeaders.push(input); },
+      append: async (input: unknown) => {
+        sheetAppends.push(input);
+        if (loseSheetsResponse) throw new Error("Response lost after append");
+      },
+    },
+  },
+});
+const sheetClient = mock.method(google as unknown as { sheets: typeof fakeSheets }, "sheets", fakeSheets);
 const restore: Array<() => void> = [];
 const fake = (path: string, fn: (...a: any[]) => any) => {
   const parts = path.split(".");
@@ -64,6 +85,7 @@ before(async () => {
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/adoption/demo-requests`;
 });
 after(() => {
+  sheetClient.mock.restore();
   server?.close();
   while (restore.length) restore.pop()!();
   setAutomationTrigger(null);
@@ -77,6 +99,8 @@ beforeEach(() => {
   triggers.length = 0;
   optIns.length = 0;
   order.length = 0;
+  sheetAppends.length = 0;
+  loseSheetsResponse = false;
 });
 
 const body = (over: Record<string, unknown> = {}) => ({ name: "Asha Rao", email: "asha@example.com", company: "Acme", phone: "98765 43210", role: ROLES[0], companySize: COMPANY_SIZES[0], tools: ["CRM", "HRMS"], whatsappConsent: true, ...over });
@@ -88,6 +112,42 @@ const post = async (b: unknown) => {
 };
 
 describe("POST /api/adoption/demo-requests -> WhatsApp hook", () => {
+  it("writes a new demo lead once to the existing Sheets tab with separate tools and message columns", async () => {
+    const submission = body({ tools: ["CRM", "OMS", "CUSTOM"], customRequirement: "Inventory report", message: "=example free text" });
+    const first = await post(submission);
+    await post(submission);
+    assert.equal(first.status, 201);
+    assert.equal(rows.length, 1);
+    assert.equal(sheetAppends.length, 1);
+    const [write] = sheetAppends;
+    assert.equal(write.spreadsheetId, "test-spreadsheet");
+    assert.equal(write.range, "'Adoption-lead'!A:Z");
+    assert.equal(write.valueInputOption, "RAW");
+    const [headers] = sheetHeaders[0].requestBody.values;
+    const row = Object.fromEntries(headers.map((label: string, i: number) => [label, write.requestBody.values[0][i]]));
+    assert.equal(headers[0], "Submitted At (IST)");
+    assert.ok(!headers.includes("Demo Request ID"));
+    assert.ok(!write.requestBody.values[0].includes(first.json.data.id));
+    assert.equal(row["Work Email"], submission.email);
+    assert.equal(row["Phone"], submission.phone);
+    assert.equal(row["Company"], submission.company);
+    assert.equal(row["Role"], submission.role);
+    assert.equal(row["Company Size"], submission.companySize);
+    assert.equal(row["Requested Products"], "CRM, OMS, Custom Tools");
+    assert.equal(row["Custom Tool Requirements"], "Inventory report");
+    assert.equal(row["How Can We Help?"], "=example free text");
+    assert.equal(row["WhatsApp Opt-In"], "Yes");
+  });
+
+  it("reports an ambiguous Sheets append without retrying it or failing the booking", async (t) => {
+    loseSheetsResponse = true;
+    const errors = t.mock.method(console, "error", () => {});
+    assert.equal((await post(body())).status, 201);
+    assert.equal(sheetAppends.length, 1);
+    assert.equal(rows.length, 1);
+    assert.ok(errors.mock.calls.some(({ arguments: args }) => String(args[0]).includes("failed to sync")));
+  });
+
   it("queues a confirmation with the newly saved guest lead and skips duplicate submissions", async () => {
     const { emailAutomation } = await import("../../src/modules/email-automation/email-automation.runtime.js");
     const queue = emailAutomation.queueDemoConfirmation;
@@ -183,5 +243,6 @@ describe("POST /api/adoption/demo-requests -> WhatsApp hook", () => {
     const r = await post(body({ tools: [] }));
     assert.equal(r.status, 400);
     assert.equal(rows.length + triggers.length + optIns.length, 0);
+    assert.equal(sheetAppends.length, 0);
   });
 });

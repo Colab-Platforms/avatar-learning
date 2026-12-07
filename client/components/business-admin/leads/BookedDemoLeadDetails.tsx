@@ -39,6 +39,7 @@ export function BookedDemoLeadDetails({ lead, onClose }: { lead: BookedDemoLead;
         </button>
       </header>
       <dl className="grid gap-x-6 gap-y-5 p-5 sm:grid-cols-2">
+        <Detail label="Demo request ID" wide><span className="font-mono">{lead.id}</span></Detail>
         <Detail label="Work email">{lead.email}</Detail>
         <Detail label="Phone">{lead.phone}</Detail>
         <Detail label="Company">{lead.company}</Detail>
