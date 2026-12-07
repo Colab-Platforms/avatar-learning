@@ -9,9 +9,9 @@ const dateTime = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeSty
 
 function Detail({ label, children, wide = false }: { label: string; children: ReactNode; wide?: boolean }) {
   return (
-    <div className={wide ? "sm:col-span-2" : ""}>
+    <div className={`min-w-0 ${wide ? "sm:col-span-2" : ""}`}>
       <dt className="mb-1 text-xs font-medium text-white/55">{label}</dt>
-      <dd className="whitespace-pre-wrap break-words text-sm text-white/90">{children || "—"}</dd>
+      <dd className="whitespace-pre-wrap [overflow-wrap:anywhere] text-sm text-white/90">{children || "—"}</dd>
     </div>
   );
 }
@@ -30,15 +30,18 @@ export function BookedDemoLeadDetails({ lead, onClose }: { lead: BookedDemoLead;
       ref={dialog}
       aria-labelledby={titleId}
       onClose={onClose}
-      className="fixed inset-0 m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-2xl overflow-y-auto rounded-2xl border border-white/10 bg-ink-900 text-white shadow-2xl backdrop:bg-black/65"
+      onClick={(e) => {
+        if (e.target === dialog.current) dialog.current?.close();
+      }}
+      className="fixed inset-0 m-auto max-h-[90dvh] w-[calc(100%-1.5rem)] max-w-2xl overflow-y-auto rounded-2xl border border-white/10 bg-ink-900 text-white shadow-2xl backdrop:bg-black/65 sm:w-[calc(100%-2rem)]"
     >
-      <header className="sticky top-0 flex items-center justify-between gap-4 border-b border-white/10 bg-ink-900 px-5 py-4">
-        <h2 id={titleId} className="min-w-0 break-words text-lg font-semibold">{lead.name}</h2>
-        <button type="button" aria-label="Close lead details" className="rounded-lg p-2 text-white/60 hover:bg-white/10 hover:text-white" onClick={() => dialog.current?.close()}>
+      <header className="sticky top-0 flex items-center justify-between gap-4 border-b border-white/10 bg-ink-900 px-4 py-3.5 sm:px-5 sm:py-4">
+        <h2 id={titleId} className="min-w-0 [overflow-wrap:anywhere] text-lg font-semibold">{lead.name}</h2>
+        <button type="button" aria-label="Close lead details" className="shrink-0 rounded-lg p-2 text-white/60 hover:bg-white/10 hover:text-white" onClick={() => dialog.current?.close()}>
           <X size={18} />
         </button>
       </header>
-      <dl className="grid gap-x-6 gap-y-5 p-5 sm:grid-cols-2">
+      <dl className="grid gap-x-6 gap-y-4 p-4 sm:grid-cols-2 sm:gap-y-5 sm:p-5">
         <Detail label="Demo request ID" wide><span className="font-mono">{lead.id}</span></Detail>
         <Detail label="Work email">{lead.email}</Detail>
         <Detail label="Phone">{lead.phone}</Detail>

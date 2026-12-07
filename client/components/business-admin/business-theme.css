@@ -9,6 +9,7 @@
 
 .ba-root {
   color-scheme: dark; /* native controls (select lists, scrollbars) match the dark theme */
+  color: rgb(255 255 255 / 0.9);
 }
 
 .ba-root[data-ba-theme="light"] {

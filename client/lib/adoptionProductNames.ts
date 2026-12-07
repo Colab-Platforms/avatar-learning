@@ -9,6 +9,10 @@ export const PRODUCT_NAMES: Record<string, string> = {
   CUSTOM: "Custom Tools",
 };
 
+export function requestedProductList(tools: string[]): string[] {
+  return (tools ?? []).map((tool) => PRODUCT_NAMES[tool] ?? tool.replaceAll("_", " ")).filter(Boolean);
+}
+
 export function requestedProductNames(tools: string[]) {
-  return tools.map((tool) => PRODUCT_NAMES[tool] ?? tool.replaceAll("_", " ")).join(", ") || "—";
+  return requestedProductList(tools).join(", ") || "—";
 }
