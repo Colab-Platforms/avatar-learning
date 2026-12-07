@@ -51,7 +51,7 @@ function SidebarContents({ onNavigate }: { onNavigate?: () => void }) {
               href={item.href}
               onClick={onNavigate}
               aria-current={active ? "page" : undefined}
-              className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium border transition-all duration-150 ${
+              className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium border transition-all duration-150 ${item.nested ? "ml-5" : ""} ${
                 active
                   ? "bg-brand-500/8 text-brand-400 border-brand-500/18"
                   : "text-white/45 hover:text-white/80 hover:bg-white/4 border-transparent"

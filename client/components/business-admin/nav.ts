@@ -21,6 +21,7 @@ export interface BusinessNavItem {
   label: string;
   icon: LucideIcon;
   exact?: boolean;
+  nested?: boolean;
   /** Module permission needed to see and use this page (also enforced by the API). */
   module: string;
 }
@@ -28,7 +29,8 @@ export interface BusinessNavItem {
 export const BUSINESS_NAV: BusinessNavItem[] = [
   { href: BASE, label: "Dashboard", icon: LayoutDashboard, exact: true, module: "dashboard" },
   { href: `${BASE}/inbox`, label: "WhatsApp Inbox", icon: MessageCircle, module: "inbox" },
-  { href: `${BASE}/leads`, label: "CRM & Leads", icon: Target, module: "leads" },
+  { href: `${BASE}/leads`, label: "Leads", icon: Target, exact: true, module: "leads" },
+  { href: `${BASE}/leads/booked-demo`, label: "Booked Demo Leads", icon: Target, nested: true, module: "leads" },
   { href: `${BASE}/agents`, label: "AI Agents", icon: Bot, module: "agents" },
   { href: `${BASE}/automations`, label: "Automations", icon: Workflow, module: "automations" },
   // Email Automation (Resend). Its API is gated by the "integrations" module, so the page is too.

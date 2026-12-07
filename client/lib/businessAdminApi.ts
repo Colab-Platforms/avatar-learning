@@ -619,7 +619,7 @@ export const simulateActivity = (input: { event: string; phone: string; eventId?
 
 // ─── Email Automation (Resend) ───────────────────────────────────────────────
 export type EmailTemplateType = "TRANSACTIONAL" | "PROMOTIONAL";
-export type EmailTrigger = "USER_REGISTERED" | "FOLLOW_UP" | "SCHEDULED_EMAIL" | "MANUAL_SEND";
+export type EmailTrigger = "USER_REGISTERED" | "FOLLOW_UP" | "SCHEDULED_EMAIL" | "MANUAL_SEND" | "DEMO_CONFIRMATION";
 export type EmailMessageStatus = "QUEUED" | "SENDING" | "SENT" | "DELIVERED" | "BOUNCED" | "COMPLAINED" | "FAILED" | "CANCELLED" | "SKIPPED" | "UNCONFIRMED";
 
 export interface EmailStatus {

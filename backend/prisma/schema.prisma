@@ -2206,6 +2206,7 @@ enum EmailTrigger {
   FOLLOW_UP
   SCHEDULED_EMAIL
   MANUAL_SEND
+  DEMO_CONFIRMATION
 }
 
 enum EmailMessageStatus {

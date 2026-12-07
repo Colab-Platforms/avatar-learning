@@ -1,4 +1,5 @@
 import { logger } from "@/utils/logger.js";
+import type { Prisma } from "@prisma/client";
 
 /**
  * Fire-and-forget hooks called from the Adoption flows AFTER the real event is saved.
@@ -16,3 +17,12 @@ export const emitUserRegistered = (userId: string) => emit("USER_REGISTERED", us
 
 /** A demo request was saved by a signed-in Adoption account. The request id is the event id. */
 export const emitDemoRequested = (userId: string, requestId: string) => emit("DEMO_REQUESTED", userId, requestId);
+
+export async function queueDemoConfirmation(
+  request: { id: string; name: string; email: string; company: string | null },
+  tx: Prisma.TransactionClient,
+) {
+  if (process.env.EMAIL_AUTOMATION_ENABLED?.trim().toLowerCase() !== "true") return;
+  const { emailAutomation } = await import("./email-automation.runtime.js");
+  await emailAutomation.queueDemoConfirmation(request, tx);
+}

@@ -75,7 +75,10 @@ describe("hooks fire only after the activity succeeded", () => {
     assert.ok(h > a, `${file}: hook must come after "${anchor}"`);
     assert.equal(s.split(hook).length - 1, 1, `${file}: hook appears more than once`);
   };
-  it("demo request: only after the AdoptionDemoRequest row is saved", () => after("modules/adoption/adoption.profile.ts", "const request = await prisma.adoptionDemoRequest.create", 'event: "demo.requested"'));
+  it("demo request: only after the AdoptionDemoRequest row is saved", () => {
+    after("modules/adoption/adoption.profile.ts", "await saveDemoRequest(", 'event: "demo.requested"');
+    after("modules/adoption/adoption-demo.store.ts", "await tx.adoptionDemoRequest.create(", "await queueDemoConfirmation(");
+  });
   it("registration: only after the email is verified", () => after("modules/auth/auth.service.ts", "data: { isEmailVerified: true }", 'event: "user.registered"'));
   it("webinar: only after the registration was saved as PAID", () => after("modules/webinar/webinar.service.ts", 'status: "PAID"', 'event: "webinar.registered"'));
   it("course enrolment: only after the enrolment row is created", () => after("modules/course/course.service.ts", "const enrollment = await prisma.courseUserMapper.create", '"course.enrolled"'));

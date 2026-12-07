@@ -7,9 +7,10 @@ import type { Server } from "node:http";
 // fake Prisma client. DATABASE_URL points at a dead port first so a forgotten query fails instantly; the WhatsApp trigger and the
 // opt-in recorder are replaced by recorders, so nothing can reach Meta or a database. fetch is only allowed to reach 127.0.0.1.
 const saved: Record<string, string | undefined> = {};
-for (const k of ["DATABASE_URL", "WHATSAPP_AUTOMATION_ENABLED", "JWT_SECRET"]) saved[k] = process.env[k];
+for (const k of ["DATABASE_URL", "WHATSAPP_AUTOMATION_ENABLED", "EMAIL_AUTOMATION_ENABLED", "JWT_SECRET"]) saved[k] = process.env[k];
 process.env.DATABASE_URL = "postgresql://nobody:nobody@127.0.0.1:1/none";
 process.env.WHATSAPP_AUTOMATION_ENABLED = "true";
+process.env.EMAIL_AUTOMATION_ENABLED = "false";
 process.env.JWT_SECRET = "test_jwt_secret_not_real_0123456789";
 const realFetch = globalThis.fetch;
 globalThis.fetch = ((url: unknown, init?: RequestInit) => {
@@ -43,13 +44,15 @@ let ipSeq = 0;
 let server: Server;
 let base = "";
 before(async () => {
+  fake("$transaction", async (callback) => callback(db));
+  fake("$queryRaw", async () => []);
   fake("adoptionDemoRequest.create", async ({ data }: any) => {
     const r = { id: `req_${rows.length + 1}`, status: "NEW", createdAt: new Date(), ...data };
     rows.push(r);
     return r;
   });
-  fake("adoptionDemoRequest.findFirst", async ({ where }: any) =>
-    [...rows].reverse().find((r) => r.email === where.email && (r.phone ?? null) === where.phone && r.createdAt >= where.createdAt.gte) ?? null);
+  fake("adoptionDemoRequest.findMany", async ({ where }: any) =>
+    [...rows].reverse().filter((r) => r.email === where.email && (r.phone ?? null) === where.phone && r.createdAt >= where.createdAt.gte));
   fake("contact.create", async ({ data }: any) => (contactCopies++, data));
   setAutomationTrigger(async (i) => (order.push("trigger"), triggers.push(i)));
   setOptInRecorder(async (i) => (order.push("optin"), optIns.push(i)));
@@ -85,6 +88,29 @@ const post = async (b: unknown) => {
 };
 
 describe("POST /api/adoption/demo-requests -> WhatsApp hook", () => {
+  it("queues a confirmation with the newly saved guest lead and skips duplicate submissions", async () => {
+    const { emailAutomation } = await import("../../src/modules/email-automation/email-automation.runtime.js");
+    const queue = emailAutomation.queueDemoConfirmation;
+    const queued: string[] = [];
+    emailAutomation.queueDemoConfirmation = async (request, tx) => {
+      assert.equal(tx, db);
+      assert.equal(request.id, rows[0].id);
+      assert.equal(request.email, "asha@example.com");
+      queued.push(request.id);
+    };
+    process.env.EMAIL_AUTOMATION_ENABLED = "true";
+    try {
+      const first = await post(body());
+      const repeat = await post(body({ tools: ["HRMS", "CRM"] }));
+      assert.equal(first.status, 201);
+      assert.equal(repeat.json.data.id, first.json.data.id);
+      assert.deepEqual(queued, [first.json.data.id]);
+    } finally {
+      process.env.EMAIL_AUTOMATION_ENABLED = "false";
+      emailAutomation.queueDemoConfirmation = queue;
+    }
+  });
+
   it("saves the booking and, with consent, records opt-in THEN triggers demo.requested with the booking details", async () => {
     const r = await post(body());
     assert.equal(r.status, 201);
@@ -134,11 +160,11 @@ describe("POST /api/adoption/demo-requests -> WhatsApp hook", () => {
     assert.equal(triggers.length, 4);
   });
 
-  it("no phone or an implausible phone: booking is saved, no WhatsApp event, no opt-in", async () => {
+  it("requires a phone and skips WhatsApp for a submitted number that is implausible", async () => {
     const none = await post(body({ phone: undefined, email: "nophone@example.com" }));
     const bad = await post(body({ phone: "1234567", email: "badphone@example.com" })); // 7 digits: valid format, not a WhatsApp number
-    assert.deepEqual([none.status, bad.status], [201, 201]);
-    assert.equal(rows.length, 2);
+    assert.deepEqual([none.status, bad.status], [400, 201]);
+    assert.equal(rows.length, 1);
     assert.equal(triggers.length, 0);
     assert.equal(optIns.length, 0);
   });

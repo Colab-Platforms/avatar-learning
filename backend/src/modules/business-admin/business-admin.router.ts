@@ -37,6 +37,7 @@ export interface BusinessAdminRouterDeps {
   monitoring?: MonitoringService;
   /** Email Automation (Resend). Lives on the Integrations page, so it needs the "integrations" module. When absent those routes do not exist. */
   email?: EmailAutomationService;
+  bookedDemoLeads?: RequestHandler;
   /** Admin Management (Super Admin only). When absent the /admins routes do not exist. */
   admins?: AdminsService;
   /** Defaults to auth("ADMIN") (an ADMIN or SUPERADMIN token). Injectable for tests. */
@@ -83,6 +84,7 @@ export function createBusinessAdminRouter(deps: BusinessAdminRouterDeps): Router
   const inbox = requireModule("inbox");
 
   router.get("/me", c.me);
+  if (deps.bookedDemoLeads) router.get("/leads/booked-demo", requireAccess("view", "leads"), deps.bookedDemoLeads);
   // The overview feeds the dashboard, integrations and analytics pages and the inbox composer's "ready" state.
   router.get("/overview", requireModule("dashboard", "integrations", "analytics", "inbox"), c.overview);
 

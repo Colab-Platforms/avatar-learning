@@ -38,7 +38,7 @@ export type PermissionMap = Partial<Record<ModuleKey, Action[]>>;
 export const MODULE_LABELS: Record<ModuleKey, string> = {
   dashboard: "Dashboard",
   inbox: "WhatsApp Inbox",
-  leads: "CRM & Leads",
+  leads: "Leads",
   customers: "Customers",
   agents: "AI Agents",
   automations: "Automations",

@@ -52,7 +52,7 @@ export interface EmailAutomationDeps {
   now?: () => Date;
 }
 
-export const TRIGGERS: EmailTrigger[] = ["USER_REGISTERED", "FOLLOW_UP", "SCHEDULED_EMAIL", "MANUAL_SEND"];
+export const TRIGGERS: EmailTrigger[] = ["USER_REGISTERED", "FOLLOW_UP", "SCHEDULED_EMAIL", "MANUAL_SEND", "DEMO_CONFIRMATION"];
 export const ANCHOR_EVENTS = ["USER_REGISTERED", "DEMO_REQUESTED"] as const;
 export type AnchorEvent = (typeof ANCHOR_EVENTS)[number];
 
@@ -63,6 +63,8 @@ const MESSAGE_ACTIVITY_FIELDS = {
   template: { select: { name: true } }, automation: { select: { name: true } },
 } satisfies Prisma.EmailMessageSelect;
 const EXTERNAL_MANUAL_KEY_PREFIX = "external:";
+const DEMO_CONFIRMATION_KEY_PREFIX = "demo-confirmation:";
+const DEMO_NEEDS_TRANSACTIONAL = "A Book a Demo confirmation requires a transactional template.";
 const STALE_LOCK_MS = 10 * 60_000;
 /** A queued email this far past its time (e.g. after a long outage) is cancelled instead of sent late. */
 const MESSAGE_TTL_MS = 48 * 3600_000;
@@ -190,6 +192,14 @@ export class EmailAutomationService {
       const bulk = await this.d.db.emailAutomation.count({ where: { templateId: id, trigger: "SCHEDULED_EMAIL", firedAt: null, expiredAt: null } });
       if (bulk) throw new EmailError(`A scheduled email uses this template. ${SCHEDULED_NEEDS_PROMO}`, 409);
     }
+    if (data.type !== "TRANSACTIONAL" && data.type !== existing.type) {
+      const demo = await this.d.db.emailAutomation.count({ where: { templateId: id, trigger: "DEMO_CONFIRMATION" } });
+      if (demo) throw new EmailError(DEMO_NEEDS_TRANSACTIONAL, 409);
+    }
+    if (data.status === "INACTIVE" && existing.status === "ACTIVE") {
+      const demo = await this.d.db.emailAutomation.count({ where: { templateId: id, trigger: "DEMO_CONFIRMATION", isActive: true } });
+      if (demo) throw new EmailError("Turn off the Book a Demo confirmation before deactivating its template.", 409);
+    }
     return this.d.db.emailTemplate.update({ where: { id }, data });
   }
 
@@ -227,12 +237,13 @@ export class EmailAutomationService {
   private async parseAutomation(b: Record<string, unknown>, current?: { isActive: boolean }) {
     const name = str(b.name, "Name", 120);
     const trigger = b.trigger as EmailTrigger;
-    if (!TRIGGERS.includes(trigger) || trigger === "MANUAL_SEND") throw new EmailError("Choose a trigger: user registered, follow-up or scheduled email.");
+    if (!TRIGGERS.includes(trigger) || trigger === "MANUAL_SEND") throw new EmailError("Choose an automation trigger.");
     const templateId = str(b.templateId, "Template", 64);
     const tpl = await this.d.db.emailTemplate.findUnique({ where: { id: templateId } });
     if (!tpl || tpl.status === "ARCHIVED") throw new EmailError("Choose an existing, non-archived template.");
     // A broadcast must carry marketing consent rules, so the template has to say so (also enforced again when it runs and when each email is sent).
     if (trigger === "SCHEDULED_EMAIL" && tpl.type !== "PROMOTIONAL") throw new EmailError(SCHEDULED_NEEDS_PROMO);
+    if (trigger === "DEMO_CONFIRMATION" && tpl.type !== "TRANSACTIONAL") throw new EmailError(DEMO_NEEDS_TRANSACTIONAL);
     let delayMinutes = 0;
     let anchorEvent: string | null = null;
     let scheduledAt: Date | null = null;
@@ -244,7 +255,7 @@ export class EmailAutomationService {
         if (!(ANCHOR_EVENTS as readonly string[]).includes(anchorEvent)) throw new EmailError("Choose which event the follow-up counts from.");
         if (delayMinutes < 1) throw new EmailError("A follow-up needs a delay of at least 1 minute.");
       }
-    } else {
+    } else if (trigger === "SCHEDULED_EMAIL") {
       const when = new Date(String(b.scheduledAt ?? ""));
       if (Number.isNaN(when.getTime())) throw new EmailError("Choose a date and time to send.");
       scheduledAt = when;
@@ -273,7 +284,11 @@ export class EmailAutomationService {
     const cur = await this.d.db.emailAutomation.findUnique({ where: { id } });
     if (!cur) throw new EmailError("Automation not found.", 404);
     if (cur.firedAt) throw new EmailError("This scheduled email already ran. Create a new one.", 409);
-    const { template: _t, isActive: _a, ...data } = await this.parseAutomation({ ...body, isActive: cur.isActive }, cur);
+    const { template, isActive: _a, ...data } = await this.parseAutomation({ ...body, isActive: cur.isActive }, cur);
+    if (cur.trigger !== data.trigger && (cur.trigger === "DEMO_CONFIRMATION" || data.trigger === "DEMO_CONFIRMATION")) {
+      throw new EmailError("Create a new automation to change the Book a Demo confirmation trigger.");
+    }
+    if (cur.isActive && data.trigger === "DEMO_CONFIRMATION" && template.status !== "ACTIVE") throw new EmailError("Its template is not active.", 409);
     return this.d.db.emailAutomation.update({ where: { id }, data });
   }
 
@@ -283,13 +298,21 @@ export class EmailAutomationService {
     if (active) {
       if (cur.template.status !== "ACTIVE") throw new EmailError("Its template is not active.", 409);
       if (cur.trigger === "SCHEDULED_EMAIL" && cur.template.type !== "PROMOTIONAL") throw new EmailError(SCHEDULED_NEEDS_PROMO, 409);
+      if (cur.trigger === "DEMO_CONFIRMATION" && cur.template.type !== "TRANSACTIONAL") throw new EmailError(DEMO_NEEDS_TRANSACTIONAL, 409);
       if (cur.firedAt || cur.expiredAt) throw new EmailError("This scheduled email already ran or expired. Create a new one.", 409);
       if (cur.scheduledAt && cur.scheduledAt.getTime() < this.now().getTime() - 60_000) throw new EmailError("The scheduled time is in the past.", 409);
-    } else {
+    } else if (cur.trigger !== "DEMO_CONFIRMATION") {
       // Switching off cancels what is still waiting; the worker also re-checks this at send time.
       await this.d.db.emailMessage.updateMany({ where: { automationId: id, status: "QUEUED" }, data: { status: "CANCELLED", failureReason: "AUTOMATION_OFF" } });
     }
-    return this.d.db.emailAutomation.update({ where: { id }, data: { isActive: active } });
+    try {
+      return await this.d.db.emailAutomation.update({ where: { id }, data: { isActive: active } });
+    } catch (e) {
+      if (active && cur.trigger === "DEMO_CONFIRMATION" && isUniqueViolation(e)) {
+        throw new EmailError("Turn off the active Book a Demo confirmation before enabling this one.", 409);
+      }
+      throw e;
+    }
   }
 
   async deleteAutomation(id: string) {
@@ -505,6 +528,39 @@ export class EmailAutomationService {
   }
 
   // ─── events (real application events only) ─────────────────────────────────
+  async queueDemoConfirmation(
+    request: { id: string; name: string; email: string; company: string | null },
+    db: Pick<PrismaClient, "emailAutomation" | "emailMessage"> = this.d.db,
+  ) {
+    if (!this.d.isEnabled() || !this.d.isConfigured() || !isValidEmail(request.email)) return;
+    const [automation] = await db.emailAutomation.findMany({
+      where: { trigger: "DEMO_CONFIRMATION", isActive: true },
+      include: { template: true },
+      take: 1,
+    });
+    if (!automation || automation.template.status !== "ACTIVE" || automation.template.type !== "TRANSACTIONAL") return;
+
+    const snapshot = this.renderSnapshot(automation.template, {
+      name: request.name,
+      first_name: firstName(request.name),
+      email: request.email,
+      company: request.company ?? "",
+      app_name: this.d.appName,
+      unsubscribe_url: "",
+    }, "TRANSACTIONAL", null);
+    await db.emailMessage.createMany({
+      data: [{
+        ...snapshot,
+        templateId: automation.templateId,
+        automationId: automation.id,
+        trigger: "DEMO_CONFIRMATION",
+        scheduledFor: this.now(),
+        dedupeKey: DEMO_CONFIRMATION_KEY_PREFIX + request.id,
+      }],
+      skipDuplicates: true,
+    });
+  }
+
   /**
    * Called after a real event has been saved. USER_REGISTERED: a person verified their email (or signed up with Google).
    * DEMO_REQUESTED: a demo request linked to a signed-in account. Never throws into the caller's flow.
@@ -635,13 +691,19 @@ export class EmailAutomationService {
       await this.d.db.emailMessage.update({ where: { id }, data: { status: final, failureReason: reason, lockedAt: null } });
       return { status: final, reason };
     };
-    if (m.automationId && (!m.automation || !m.automation.isActive) && !(m.automation?.trigger === "SCHEDULED_EMAIL" && m.automation.firedAt)) return stop("CANCELLED", "AUTOMATION_OFF");
+    const alreadyTriggered = (m.automation?.trigger === "SCHEDULED_EMAIL" && m.automation.firedAt)
+      || (m.trigger === "DEMO_CONFIRMATION" && m.automation?.trigger === "DEMO_CONFIRMATION");
+    if (m.automationId && !m.automation?.isActive && !alreadyTriggered) return stop("CANCELLED", "AUTOMATION_OFF");
     if (m.userId) {
       const user = await this.d.db.adoptionUser.findUnique({ where: { id: m.userId } });
       if (!user) return stop("SKIPPED", "UNKNOWN_RECIPIENT");
       const ok = canEmail(effectiveType(m.trigger, m.templateType), user);
       if (!ok.ok) return stop("SKIPPED", ok.reason);
       if (normalizeEmail(user.email) !== m.toEmail) return stop("SKIPPED", "RECIPIENT_EMAIL_CHANGED");
+    } else if (m.trigger === "DEMO_CONFIRMATION") {
+      if (m.templateType !== "TRANSACTIONAL" || !m.automationId || !m.dedupeKey.startsWith(DEMO_CONFIRMATION_KEY_PREFIX)) {
+        return stop("SKIPPED", "NO_RECIPIENT_RECORD");
+      }
     } else {
       if (m.trigger !== "MANUAL_SEND" || m.templateType !== "TRANSACTIONAL" || !m.dedupeKey.startsWith(EXTERNAL_MANUAL_KEY_PREFIX)) {
         return stop("SKIPPED", "NO_RECIPIENT_RECORD");

@@ -15,10 +15,17 @@ import {
   updateEmailAutomation,
   type EmailAutomation,
   type EmailAutomationInput,
+  type EmailTemplate,
 } from "@/lib/businessAdminApi";
 import { Modal } from "@/components/business-admin/admins/AdminDialogs";
 import { EmptyState, ErrorNote, Panel, StatusPill } from "@/components/business-admin/ui";
 import { ANCHOR_LABEL, MessageStatus, TRIGGER_LABEL, TZ, btnGhost, btnPrimary, delayText, inputCls, isoToLocal, localToIso, reasonText, whenLocal } from "./shared";
+
+function allowsTemplate(trigger: EmailAutomationInput["trigger"], type: EmailTemplate["type"]) {
+  if (trigger === "SCHEDULED_EMAIL") return type === "PROMOTIONAL";
+  if (trigger === "DEMO_CONFIRMATION") return type === "TRANSACTIONAL";
+  return true;
+}
 
 function AutomationEditor({ initial, onClose }: { initial: EmailAutomation | null; onClose: () => void }) {
   const qc = useQueryClient();
@@ -60,8 +67,14 @@ function AutomationEditor({ initial, onClose }: { initial: EmailAutomation | nul
         </label>
         <label className="grid gap-1 text-xs text-white/60">
           Trigger
-          <select className={inputCls} value={trigger} onChange={(e) => { const next = e.target.value as EmailAutomationInput["trigger"]; setTrigger(next); const chosen = templates.data?.find((t) => t.id === templateId); if (next === "SCHEDULED_EMAIL" && chosen && chosen.type !== "PROMOTIONAL") setTemplateId(""); }} disabled={!!initial}>
+          <select className={inputCls} value={trigger} onChange={(e) => {
+            const next = e.target.value as EmailAutomationInput["trigger"];
+            setTrigger(next);
+            const chosen = templates.data?.find((t) => t.id === templateId);
+            if (chosen && !allowsTemplate(next, chosen.type)) setTemplateId("");
+          }} disabled={!!initial}>
             <option value="USER_REGISTERED">User registered (after they verify their email)</option>
+            <option value="DEMO_CONFIRMATION">Book a Demo confirmation</option>
             <option value="FOLLOW_UP">Follow-up (a delay after a real event)</option>
             <option value="SCHEDULED_EMAIL">Scheduled email (all eligible accounts, at a set time)</option>
           </select>
@@ -70,9 +83,10 @@ function AutomationEditor({ initial, onClose }: { initial: EmailAutomation | nul
           Email template
           <select className={inputCls} value={templateId} onChange={(e) => setTemplateId(e.target.value)} required>
             <option value="">Choose a template…</option>
-            {templates.data?.filter((t) => t.status === "ACTIVE" && (trigger !== "SCHEDULED_EMAIL" || t.type === "PROMOTIONAL")).map((t) => <option key={t.id} value={t.id}>{t.name}{t.type === "PROMOTIONAL" ? " (promotional)" : ""}</option>)}
+            {templates.data?.filter((t) => t.status === "ACTIVE" && allowsTemplate(trigger, t.type)).map((t) => <option key={t.id} value={t.id}>{t.name}{t.type === "PROMOTIONAL" ? " (promotional)" : ""}</option>)}
           </select>
           {trigger === "SCHEDULED_EMAIL" && <span className="text-white/40">A scheduled email goes to many people, so only Promotional templates are offered. It is sent only to people who opted in to marketing and have not unsubscribed.</span>}
+          {trigger === "DEMO_CONFIRMATION" && <span className="text-white/40">Sends to the address entered on the form. Only one Book a Demo confirmation can be enabled at a time.</span>}
         </label>
         {trigger === "FOLLOW_UP" && (
           <label className="grid gap-1 text-xs text-white/60">
@@ -83,7 +97,7 @@ function AutomationEditor({ initial, onClose }: { initial: EmailAutomation | nul
             </select>
           </label>
         )}
-        {trigger !== "SCHEDULED_EMAIL" ? (
+        {trigger === "DEMO_CONFIRMATION" ? null : trigger !== "SCHEDULED_EMAIL" ? (
           <div className="grid grid-cols-2 gap-3">
             <label className="grid gap-1 text-xs text-white/60">
               {trigger === "FOLLOW_UP" ? "Wait" : "Delay (0 = right away)"}
@@ -155,7 +169,9 @@ export function AutomationsTab({ engineEnabled }: { engineEnabled: boolean }) {
   });
 
   const describe = (a: EmailAutomation) =>
-    a.trigger === "USER_REGISTERED"
+    a.trigger === "DEMO_CONFIRMATION"
+      ? "When someone submits the Book a Demo form, send to their submitted email address"
+      : a.trigger === "USER_REGISTERED"
       ? `When someone verifies their email, send ${delayText(a.delayMinutes)}`
       : a.trigger === "FOLLOW_UP"
         ? `${delayText(a.delayMinutes)} after a ${ANCHOR_LABEL[a.anchorEvent ?? ""] ?? "event"}`

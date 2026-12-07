@@ -14,16 +14,7 @@ export const fmtDate = (iso: string) => new Date(iso).toLocaleDateString("en-IN"
 export const fmtDateTime = (iso: string) =>
   new Date(iso).toLocaleString("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
 
-export const PRODUCT_NAMES: Record<string, string> = {
-  CRM: "CRM",
-  OMS: "OMS",
-  SCRIPT_AUTOMATION: "Script Automation",
-  LMS: "LMS",
-  RECRUITMENT_CRM: "Recruitment CRM",
-  HRMS: "HRMS",
-  IMS: "IMS",
-  CUSTOM: "Custom Tools",
-};
+export { PRODUCT_NAMES } from "@/lib/adoptionProductNames";
 
 export type Tone = "cyan" | "amber" | "red" | "grey" | "dim";
 const TONES: Record<Tone, { color: string; bg: string; border: string }> = {

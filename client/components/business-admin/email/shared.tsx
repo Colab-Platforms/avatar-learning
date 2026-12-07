@@ -60,7 +60,7 @@ const REASON: Record<string, string> = {
 };
 export const reasonText = (r: string | null | undefined) => (r ? (REASON[r] ?? r) : "");
 
-export const TRIGGER_LABEL: Record<string, string> = { USER_REGISTERED: "User registered", FOLLOW_UP: "Follow-up", SCHEDULED_EMAIL: "Scheduled email", MANUAL_SEND: "Manual send" };
+export const TRIGGER_LABEL: Record<string, string> = { USER_REGISTERED: "User registered", FOLLOW_UP: "Follow-up", SCHEDULED_EMAIL: "Scheduled email", MANUAL_SEND: "Manual send", DEMO_CONFIRMATION: "Book a Demo confirmation" };
 export const ANCHOR_LABEL: Record<string, string> = { USER_REGISTERED: "registration", DEMO_REQUESTED: "demo request" };
 
 export const delayText = (min: number) => (min === 0 ? "immediately" : min % 1440 === 0 ? `${min / 1440} day${min === 1440 ? "" : "s"}` : min % 60 === 0 ? `${min / 60} hour${min === 60 ? "" : "s"}` : `${min} min`);

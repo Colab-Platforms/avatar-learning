@@ -11,7 +11,7 @@ const MODULES: { href: string; label: string; state: "live" | "soon"; note: stri
   { href: `${BASE}/inbox`, label: "WhatsApp Inbox", state: "live", note: "Read, assign and reply to WhatsApp conversations." },
   { href: `${BASE}/integrations`, label: "Integrations", state: "live", note: "Configuration status (never secret values)." },
   { href: `${BASE}/analytics`, label: "Analytics", state: "live", note: "WhatsApp message counts only." },
-  { href: `${BASE}/leads`, label: "CRM & Leads", state: "soon", note: "No lead backend is connected to this panel yet." },
+  { href: `${BASE}/leads`, label: "Leads", state: "live", note: "View requests submitted through Book a Demo." },
   { href: `${BASE}/inbox?tab=contacts`, label: "Contacts", state: "live", note: "Create, import and manage WhatsApp contacts and consent (WhatsApp Inbox → Contacts)." },
   { href: `${BASE}/agents`, label: "AI Agents", state: "soon", note: "No agents are configured." },
   { href: `${BASE}/automations`, label: "Automations", state: "soon", note: "Outbound automation is switched off." },

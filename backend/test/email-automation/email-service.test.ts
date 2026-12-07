@@ -58,6 +58,51 @@ beforeEach(() => {
   svc = make();
 });
 
+describe("Book a Demo confirmation", () => {
+  it("queues and sends one transactional confirmation to a guest's submitted address", async () => {
+    const t = await template({ htmlBody: "<p>Hi {{name}} at {{company}}</p>" });
+    await automation(t.id, { trigger: "DEMO_CONFIRMATION" });
+    const request = { id: "demo-1", name: "Asha Rao", email: "ASHA@example.com", company: "Example" };
+    await svc.queueDemoConfirmation(request);
+    await svc.queueDemoConfirmation(request);
+    assert.equal(msgs().length, 1);
+    assert.equal((await svc.processDue()).sent, 1);
+    assert.equal(sent[0].to, "asha@example.com");
+    assert.match(sent[0].html, /Hi Asha Rao at Example/);
+  });
+
+  it("rejects a promotional template for the demo confirmation trigger", async () => {
+    const t = await template({ type: "PROMOTIONAL" });
+    await assert.rejects(
+      svc.createAutomation({ name: "Demo", trigger: "DEMO_CONFIRMATION", templateId: t.id }),
+      /transactional/i,
+    );
+  });
+
+  it("keeps an accepted lead's queued confirmation when its rule is switched off", async () => {
+    const t = await template();
+    const a = await automation(t.id, { trigger: "DEMO_CONFIRMATION" });
+    await svc.queueDemoConfirmation({ id: "demo-1", name: "Asha Rao", email: "asha@example.com", company: null });
+    await svc.setAutomationActive(a.id, false);
+    await svc.queueDemoConfirmation({ id: "demo-2", name: "Sam Rao", email: "sam@example.com", company: null });
+    assert.equal(msgs().length, 1);
+    assert.equal((await svc.processDue()).sent, 1);
+  });
+
+  it("keeps the selected template active while the confirmation rule is enabled", async () => {
+    const t = await template();
+    await automation(t.id, { trigger: "DEMO_CONFIRMATION" });
+    await assert.rejects(svc.updateTemplate(t.id, { ...t, status: "INACTIVE" }), { status: 409 });
+  });
+
+  it("reports a conflict when the database refuses a second active confirmation", async () => {
+    const t = await template();
+    const a = await automation(t.id, { trigger: "DEMO_CONFIRMATION", isActive: false });
+    db.emailAutomation.update = async () => { throw Object.assign(new Error("Unique constraint failed"), { code: "P2002" }); };
+    await assert.rejects(svc.setAutomationActive(a.id, true), { status: 409 });
+  });
+});
+
 describe("welcome email (USER_REGISTERED)", () => {
   it("queues one email for a verified user and sends it with their details", async () => {
     const u = await user();

@@ -9,6 +9,7 @@ import { ApiError } from "@/utils/ApiError.js";
 import { logger } from "@/utils/logger.js";
 import { ContactService } from "@/modules/contact/contact.service.js";
 import { emitDemoRequested } from "@/modules/email-automation/email.emit.js";
+import { saveDemoRequest } from "./adoption-demo.store.js";
 import { emitAutomationEvent, toWaPhone } from "@/modules/business-admin/automation.emit.js";
 import type { AdoptionProduct, AdoptionDemoStatus } from "@prisma/client";
 import { requireAdoptionSession } from "./adoption.controller.js";
@@ -142,9 +143,6 @@ profileRouter.get(
 
 export const demoRouter = Router();
 const demoLimiter = createLimiter({ windowMs: 15 * 60_000, max: 10, message: "Too many requests. Please try again in a few minutes." });
-/** Same person + same tools inside this window counts as one request. */
-const DUPLICATE_WINDOW_MS = 10 * 60_000;
-const sameTools = (a: string[], b: string[]) => a.length === b.length && [...a].sort().join("|") === [...b].sort().join("|");
 /** E.164 allows 8-15 digits; anything else cannot be a WhatsApp number. */
 const isPlausibleWaNumber = (digits: string) => /^[1-9]\d{9,14}$/.test(digits);
 const productName = (k: string) => ADOPTION_PRODUCTS.find((p) => p.key === k)?.name ?? k;
@@ -186,29 +184,23 @@ demoRouter.post(
         userId = null; // expired session: still accept the request, just unlinked
       }
     }
-    // Double-click / retry / refresh-and-resubmit: the same person asking for the same tools within a few minutes is the SAME
-    // request. Answer with the one already saved; nothing is stored, e-mailed or WhatsApped twice.
-    const dupe = await prisma.adoptionDemoRequest
-      .findFirst({ where: { email: v.email, phone: v.phone || null, createdAt: { gte: new Date(Date.now() - DUPLICATE_WINDOW_MS) } }, orderBy: { createdAt: "desc" } })
-      .catch(() => null);
-    if (dupe && sameTools(dupe.tools as string[], v.tools)) {
-      sendResponse(res, true, { id: dupe.id, status: dupe.status, tools: dupe.tools, createdAt: dupe.createdAt }, "Demo request received.", STATUS_CODES.CREATED);
+    const { request, created } = await saveDemoRequest({
+      userId,
+      name: v.name,
+      email: v.email,
+      company: v.company || null,
+      phone: v.phone || null,
+      role: v.role,
+      companySize: v.companySize,
+      tools: v.tools,
+      customRequirement: v.tools.includes("CUSTOM") ? v.customRequirement!.trim() : null,
+      message: v.message || null,
+    });
+    const receipt = { id: request.id, status: request.status, tools: request.tools, createdAt: request.createdAt };
+    if (!created) {
+      sendResponse(res, true, receipt, "Demo request received.", STATUS_CODES.CREATED);
       return;
     }
-    const request = await prisma.adoptionDemoRequest.create({
-      data: {
-        userId,
-        name: v.name,
-        email: v.email,
-        company: v.company || null,
-        phone: v.phone || null,
-        role: v.role,
-        companySize: v.companySize,
-        tools: v.tools,
-        customRequirement: v.tools.includes("CUSTOM") ? v.customRequirement!.trim() : null,
-        message: v.message || null,
-      },
-    });
     // WhatsApp automation hook (demo.requested): only after the request is saved. Fire-and-forget and a no-op unless
     // WHATSAPP_AUTOMATION_ENABLED=true, so it can never fail or slow the customer's submission. The engine still enforces
     // recorded opt-in, the 24-hour window and approved templates. The request id is the event id (one message per request).
@@ -227,7 +219,7 @@ demoRouter.post(
         fields: { name: v.name, email: v.email, company: v.company || "", tools: v.tools.map(productName).join(", ") },
       });
     }
-    // Email automation hook: only for a request made by a signed-in account (never to a typed, unverified address).
+    // Account-based follow-ups retain their verified-account recipient rules.
     if (userId) emitDemoRequested(userId, request.id);
     // Same request in the existing Contacts inbox, so the sales workflow is unchanged.
     const toolNames = v.tools.map(productName).join(", ");
@@ -253,7 +245,7 @@ demoRouter.post(
         ].join("\n"),
       })
       .catch((e: unknown) => console.error("[adoption-demo] contact copy failed", e)); // the request itself is already saved
-    sendResponse(res, true, { id: request.id, status: request.status, tools: request.tools, createdAt: request.createdAt }, "Demo request received.", STATUS_CODES.CREATED);
+    sendResponse(res, true, receipt, "Demo request received.", STATUS_CODES.CREATED);
   }),
 );
 

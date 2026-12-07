@@ -18,6 +18,7 @@ import { PrismaTemplateStore, type TemplateDb } from "./template-manager.store.j
 import { withDevTestLogin } from "./devtest/devtest.router.js";
 import { monitoring } from "../monitoring/monitoring.track.js";
 import { emailAutomation } from "../email-automation/email-automation.runtime.js";
+import { listBookedDemoLeads } from "./booked-demo-leads.controller.js";
 
 const getIntegrations = (): IntegrationStatus => {
   const c = getWhatsappConfig();
@@ -100,6 +101,7 @@ const realRouter = createBusinessAdminRouter({
   extras: { inbox, service, contacts, templates, media },
   automation: { automation, templates: templateManager, approved: templates },
   email: emailAutomation,
+  bookedDemoLeads: listBookedDemoLeads(prisma),
   // Read per request so the token can be set or rotated without a restart.
   clarity: new ClarityService({ store: new PrismaSnapshotStore(prisma as unknown as ClarityDb), getConfig: () => readClarityConfig() }),
   getIntegrations,
