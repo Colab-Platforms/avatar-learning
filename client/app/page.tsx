@@ -24,6 +24,8 @@ export const metadata: Metadata = pageMetadata({
   path: "/",
   keywords: [
     "Avatar India",
+    "avatarindia",
+    "avatarindia.com",
     "Avatar AI",
     "AI Learning",
     "Avatar AI Adoption Ecosystem",

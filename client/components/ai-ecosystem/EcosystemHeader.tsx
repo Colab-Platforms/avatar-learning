@@ -215,10 +215,10 @@ export function EcosystemHeader() {
             gap: 24,
           }}
         >
-          <a href="/" onClick={onLogoClick} aria-label="Avatar home" style={{ display: "flex", alignItems: "center", flex: "none" }}>
+          <a href="/" onClick={onLogoClick} aria-label="Avatar India home" style={{ display: "flex", alignItems: "center", flex: "none" }}>
             <Image
               src="/landingpage-images/Avatar_logo_Light.svg"
-              alt="Avatar"
+              alt="Avatar India"
               width={110}
               height={26}
               style={{ height: 26, width: "auto", display: "block" }}

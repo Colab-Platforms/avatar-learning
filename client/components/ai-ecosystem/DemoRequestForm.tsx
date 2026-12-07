@@ -89,7 +89,7 @@ function onBlurGlow(e: React.FocusEvent<HTMLElement>) {
 const pickedColor = (e: React.ChangeEvent<HTMLSelectElement>) => (e.currentTarget.style.color = "#f4f6f8");
 
 /** Multi-select dropdown with checkboxes, styled like the other inputs. */
-function ToolsSelect({ value, onChange, invalid }: { value: string[]; onChange: (v: string[]) => void; invalid: boolean }) {
+function ToolsSelect({ value, onChange, invalid, height }: { value: string[]; onChange: (v: string[]) => void; invalid: boolean; height?: number }) {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
   const btnRef = useRef<HTMLButtonElement>(null);
@@ -145,6 +145,7 @@ function ToolsSelect({ value, onChange, invalid }: { value: string[]; onChange: 
         onBlur={onBlurGlow}
         style={{
           ...selectStyle,
+          ...(height ? { height } : {}),
           display: "flex",
           alignItems: "center",
           gap: 6,
@@ -211,7 +212,13 @@ function ToolsSelect({ value, onChange, invalid }: { value: string[]; onChange: 
 
 type Prefill = { name?: string; email?: string; company?: string };
 
-export function DemoRequestForm({ prefill, initialTools = [] }: { prefill?: Prefill; initialTools?: string[] }) {
+/** Compact sizing (used by the /book-demo page so the whole form fits one screen); the homepage keeps the default. */
+const COMPACT_FIELD_HEIGHT = 42;
+
+export function DemoRequestForm({ prefill, initialTools = [], compact = false }: { prefill?: Prefill; initialTools?: string[]; compact?: boolean }) {
+  const field: React.CSSProperties = compact ? { ...fieldStyle, height: COMPACT_FIELD_HEIGHT } : fieldStyle;
+  const select: React.CSSProperties = compact ? { ...selectStyle, height: COMPACT_FIELD_HEIGHT } : selectStyle;
+  const label: React.CSSProperties = compact ? { ...labelStyle, gap: 6 } : labelStyle;
   const [sent, setSent] = useState(false);
   const [tools, setTools] = useState<string[]>(() => toolSlugs(initialTools));
   const [toolsError, setToolsError] = useState(false);
@@ -275,22 +282,22 @@ export function DemoRequestForm({ prefill, initialTools = [] }: { prefill?: Pref
   };
 
   return !sent ? (
-            <form onSubmit={handleSubmit} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,200px),1fr))", gap: 16 }}>
-              <label style={labelStyle}>
+            <form onSubmit={handleSubmit} style={{ display: "grid", gridTemplateColumns: compact ? "repeat(auto-fit,minmax(min(100%,260px),1fr))" : "repeat(auto-fit,minmax(min(100%,200px),1fr))", gap: compact ? "12px 16px" : 16 }}>
+              <label style={label}>
                 Name
-                <input required name="name" type="text" placeholder="Your name" defaultValue={prefill?.name ?? ""} style={fieldStyle} onFocus={onFocusGlow} onBlur={onBlurGlow} />
+                <input required name="name" type="text" placeholder="Your name" defaultValue={prefill?.name ?? ""} style={field} onFocus={onFocusGlow} onBlur={onBlurGlow} />
               </label>
-              <label style={labelStyle}>
+              <label style={label}>
                 <span>
                   Company <span style={{ color: "#8a939e" }}>(optional)</span>
                 </span>
-                <input name="company" type="text" placeholder="Company name" defaultValue={prefill?.company ?? ""} style={fieldStyle} onFocus={onFocusGlow} onBlur={onBlurGlow} />
+                <input name="company" type="text" placeholder="Company name" defaultValue={prefill?.company ?? ""} style={field} onFocus={onFocusGlow} onBlur={onBlurGlow} />
               </label>
-              <label style={labelStyle}>
+              <label style={label}>
                 Work email
-                <input required name="email" type="email" placeholder="you@company.com" defaultValue={prefill?.email ?? ""} style={fieldStyle} onFocus={onFocusGlow} onBlur={onBlurGlow} />
+                <input required name="email" type="email" placeholder="you@company.com" defaultValue={prefill?.email ?? ""} style={field} onFocus={onFocusGlow} onBlur={onBlurGlow} />
               </label>
-              <label style={labelStyle}>
+              <label style={label}>
                 Phone
                 <input
                   required
@@ -301,14 +308,14 @@ export function DemoRequestForm({ prefill, initialTools = [] }: { prefill?: Pref
                   placeholder="+91"
                   pattern="\+?[0-9 \(\)\-]{7,20}"
                   title="Enter a valid phone number (7 to 20 digits; +, spaces, brackets and dashes allowed)."
-                  style={fieldStyle}
+                  style={field}
                   onFocus={onFocusGlow}
                   onBlur={onBlurGlow}
                 />
               </label>
-              <label style={labelStyle}>
+              <label style={label}>
                 Your Role
-                <select required name="role" defaultValue="" style={selectStyle} onFocus={onFocusGlow} onBlur={onBlurGlow} onChange={pickedColor}>
+                <select required name="role" defaultValue="" style={select} onFocus={onFocusGlow} onBlur={onBlurGlow} onChange={pickedColor}>
                   <option value="" disabled style={optionStyle}>
                     Select your role
                   </option>
@@ -319,9 +326,9 @@ export function DemoRequestForm({ prefill, initialTools = [] }: { prefill?: Pref
                   ))}
                 </select>
               </label>
-              <label style={labelStyle}>
+              <label style={label}>
                 Company Size
-                <select required name="companySize" defaultValue="" style={selectStyle} onFocus={onFocusGlow} onBlur={onBlurGlow} onChange={pickedColor}>
+                <select required name="companySize" defaultValue="" style={select} onFocus={onFocusGlow} onBlur={onBlurGlow} onChange={pickedColor}>
                   <option value="" disabled style={optionStyle}>
                     Select company size
                   </option>
@@ -332,9 +339,10 @@ export function DemoRequestForm({ prefill, initialTools = [] }: { prefill?: Pref
                   ))}
                 </select>
               </label>
-              <div style={{ ...labelStyle, gridColumn: "1 / -1" }}>
+              <div style={{ ...label, gridColumn: "1 / -1" }}>
                 <span id="demo-tools-label">Which tools would you like a demo of?</span>
                 <ToolsSelect
+                  height={compact ? COMPACT_FIELD_HEIGHT : undefined}
                   value={tools}
                   invalid={toolsError}
                   onChange={(v) => {
@@ -350,7 +358,7 @@ export function DemoRequestForm({ prefill, initialTools = [] }: { prefill?: Pref
               </div>
               {/* Only rendered while Custom Tools is ticked; unticking unmounts it, which clears its value and validation state. */}
               {tools.includes("custom") && (
-                <label className={styles.fadeIn} style={{ ...labelStyle, gridColumn: "1 / -1" }}>
+                <label className={styles.fadeIn} style={{ ...label, gridColumn: "1 / -1" }}>
                   Which custom tool are you looking for?
                   <input
                     required
@@ -360,7 +368,7 @@ export function DemoRequestForm({ prefill, initialTools = [] }: { prefill?: Pref
                     type="text"
                     placeholder="e.g. Billing software, ERP, custom CRM"
                     aria-describedby="demo-custom-help"
-                    style={fieldStyle}
+                    style={field}
                     onFocus={onFocusGlow}
                     onBlur={onBlurGlow}
                   />
@@ -369,14 +377,14 @@ export function DemoRequestForm({ prefill, initialTools = [] }: { prefill?: Pref
                   </span>
                 </label>
               )}
-              <label style={{ ...labelStyle, gridColumn: "1 / -1" }}>
+              <label style={{ ...label, gridColumn: "1 / -1" }}>
                 How can we help?
                 <textarea
                   data-contact-message
                   name="message"
-                  rows={4}
+                  rows={compact ? 2 : 4}
                   placeholder="Tell us a little about your business"
-                  style={{ ...fieldStyle, height: "auto", padding: "12px 14px", resize: "vertical" }}
+                  style={{ ...field, height: "auto", padding: compact ? "10px 14px" : "12px 14px", resize: "vertical" }}
                   onFocus={onFocusGlow}
                   onBlur={onBlurGlow}
                 />
@@ -396,7 +404,7 @@ export function DemoRequestForm({ prefill, initialTools = [] }: { prefill?: Pref
                 type="submit"
                 disabled={sending}
                 aria-busy={sending}
-                style={{ gridColumn: "1 / -1", opacity: sending ? 0.6 : 1, cursor: sending ? "default" : "pointer", height: 52, border: 0, borderRadius: 999, background: "#f4f6f8", color: "#07080b", fontSize: 15, fontWeight: 500, transition: "box-shadow .3s" }}
+                style={{ gridColumn: "1 / -1", opacity: sending ? 0.6 : 1, cursor: sending ? "default" : "pointer", height: compact ? 46 : 52, border: 0, borderRadius: 999, background: "#f4f6f8", color: "#07080b", fontSize: 15, fontWeight: 500, transition: "box-shadow .3s" }}
                 onMouseEnter={(e) => {
                   e.currentTarget.style.background = "#fff";
                   e.currentTarget.style.boxShadow = "0 0 32px rgba(111,227,239,.5)";

@@ -71,7 +71,8 @@ export function homeJsonLd() {
         "@type": "Organization",
         "@id": `${SITE_URL}/#organization`,
         name: BRAND,
-        alternateName: ["Avatar AI", "Avatar AI Adoption Ecosystem", "Avatar Industries Limited"],
+        // Brand spellings people search for ("avatarindia", the domain) so they resolve to this organisation.
+        alternateName: ["avatarindia", "AvatarIndia", "avatarindia.com", "Avatar AI", "Avatar AI Adoption Ecosystem", "Avatar Industries Limited"],
         legalName: "Avatar Industries Limited",
         url: `${SITE_URL}/`,
         logo: { "@type": "ImageObject", url: `${SITE_URL}/favicon.png`, width: 1024, height: 1024 },
@@ -100,7 +101,7 @@ export function homeJsonLd() {
         "@type": "WebSite",
         "@id": `${SITE_URL}/#website`,
         name: BRAND, // "Avatar India": the site name Google shows above the result
-        alternateName: ["Avatar AI", "Avatar AI Adoption Ecosystem", "Avatar Learning"],
+        alternateName: ["avatarindia", "AvatarIndia", "avatarindia.com", "Avatar AI", "Avatar AI Adoption Ecosystem", "Avatar Learning"],
         url: `${SITE_URL}/`,
         inLanguage: "en-IN",
         publisher: { "@id": `${SITE_URL}/#organization` },

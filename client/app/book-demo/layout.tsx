@@ -18,7 +18,7 @@ export const metadata: Metadata = pageMetadata({
 export default function BookDemoLayout({ children }: { children: React.ReactNode }) {
   return (
     <GoogleOAuthProvider clientId={GOOGLE_CLIENT_ID}>
-      <AdoptionShell>{children}</AdoptionShell>
+      <AdoptionShell compact>{children}</AdoptionShell>
     </GoogleOAuthProvider>
   );
 }
