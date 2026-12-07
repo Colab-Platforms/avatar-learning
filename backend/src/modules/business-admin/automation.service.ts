@@ -1,11 +1,12 @@
 import { ApiError } from "@/utils/ApiError.js";
 import STATUS_CODES from "@/utils/statusCodes.js";
 import { logger } from "@/utils/logger.js";
+import { PENDING_PREFIX } from "@/modules/whatsapp/whatsapp.pending.js";
 import { eventByKey, EVENTS } from "./automation.events.js";
 import { cleanParam, type TemplateDto, type TemplatesService } from "./templates.service.js";
 import type { AutomationStore, ExecutionRecord, HistoryEntry, RuleRecord, VariableMapping } from "./automation.store.js";
 import type { InboxService } from "./inbox.service.js";
-import type { InboxStore } from "./inbox.types.js";
+import type { InboxStore, StoredMessage } from "./inbox.types.js";
 import { InboxError } from "./inbox.errors.js";
 
 export type AutomationErrorCode = "VALIDATION" | "NOT_FOUND";
@@ -33,6 +34,12 @@ const BACKOFF_MS = [60_000, 5 * 60_000, 30 * 60_000];
 export const QUEUE_TTL_MS = 6 * 60 * 60_000;
 const STALE_SENDING_MS = 5 * 60_000;
 const MAX_NAME = 120;
+const UNCONFIRMED_NO_ID = "No WhatsApp message id was recorded; delivery is unconfirmed, so it was not resent.";
+/** An execution only moves forward. Same order as the message state machine (whatsapp.status.ts). */
+const DELIVERY_RANK: Partial<Record<ExecutionRecord["status"], number>> = { SENT: 1, FAILED: 2, DELIVERED: 3, READ: 4 };
+/** Meta's id (wamid) stored on a message row, or null while the row still holds its "pending:" placeholder. */
+const wamidOf = (m: Pick<StoredMessage, "waMessageId"> | null): string | null =>
+  m?.waMessageId && !m.waMessageId.startsWith(PENDING_PREFIX) ? m.waMessageId : null;
 
 export interface AutomationDeps {
   store: AutomationStore;
@@ -283,7 +290,14 @@ export class AutomationService {
         }
         return;
       }
-      await finish({ status: "SENT", attempts: n, messageId: m.id, lastErrorCode: null, lastError: null, nextAttemptAt: null, sentAt: now }, "sent", `attempt ${n}`);
+      // SENT means WhatsApp accepted it AND we hold its id. Without one (still "sending", or the id could not be recorded
+      // or read back) the outcome is unknown: never report it as sent, and never resend it.
+      const waMessageId = wamidOf(await this.deps.inboxStore.getMessage(m.id).catch(() => null));
+      if (!waMessageId) {
+        await finish({ status: "FAILED", attempts: n, messageId: m.id, lastErrorCode: null, lastError: UNCONFIRMED_NO_ID, nextAttemptAt: null }, "unconfirmed", UNCONFIRMED_NO_ID);
+        return;
+      }
+      await finish({ status: "SENT", attempts: n, messageId: m.id, waMessageId, lastErrorCode: null, lastError: null, nextAttemptAt: null, sentAt: now }, "sent", `attempt ${n}`);
     } catch (err) {
       if (err instanceof InboxError) {
         if (SKIP_CODES.has(err.code)) {
@@ -311,15 +325,19 @@ export class AutomationService {
       if (!e.messageId) continue;
       const m = await this.deps.inboxStore.getMessage(e.messageId);
       if (!m) continue;
+      const wamid = wamidOf(m);
+      // Receipts arrive by wamid. Once an execution has one, only the message carrying that same id may update it.
+      if (e.waMessageId && wamid !== e.waMessageId) continue;
       const next: ExecutionRecord["status"] | null = m.status === "READ" ? "READ" : m.status === "DELIVERED" ? "DELIVERED" : m.status === "FAILED" ? "FAILED" : null;
-      if (!next || next === e.status || (e.status === "DELIVERED" && next === "DELIVERED")) continue;
-      await this.deps.store.updateExecution(e.id, {
+      if (!next || (DELIVERY_RANK[next] ?? 0) <= (DELIVERY_RANK[e.status] ?? 0)) continue;
+      // Conditional on the status read above: a concurrent run (worker + history page) cannot move it backwards or apply it twice.
+      const applied = await this.deps.store.transition(e.id, e.status, {
         status: next,
-        waMessageId: m.waMessageId ?? e.waMessageId,
+        waMessageId: e.waMessageId ?? wamid,
         ...(next === "FAILED" ? { lastError: m.errorTitle ?? "WhatsApp reported the message as failed.", lastErrorCode: m.errorCode } : {}),
         history: [...e.history, entry(next.toLowerCase(), undefined, this.now())],
       });
-      updated++;
+      if (applied) updated++;
     }
     return { updated };
   }

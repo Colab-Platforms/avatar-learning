@@ -20,6 +20,7 @@ Status as of 2026-11-18, established by **reading code only** (**[code]**). **No
 - Frontend pages for all above, plus marketing home (`/` AI Adoption Ecosystem), `/learning`, about, blog (static), legal.
 
 - WhatsApp Cloud API webhook (branch `feature/whatsapp-webhook`, **not merged/deployed**): GET verification + signed POST for messages and statuses, idempotent storage in `whatsapp_messages`. Verified by automated tests with mocked Meta/Prisma and a local route-mount check; **never run against a real database or Meta**. Setup: [WHATSAPP_WEBHOOK_SETUP.md](WHATSAPP_WEBHOOK_SETUP.md).
+- 2026-12-01 WhatsApp automation fix (**uncommitted, not deployed**): an execution is `SENT` only once Meta's id is saved, and `wa_message_id` is written with it (otherwise `FAILED` unconfirmed, never resent); delivery sync matches on that id, only moves forward, and updates conditionally on the previous status. Existing rows are not backfilled. Automated tests only (`test/business-admin/automation.delivery.test.ts`); not verified against Meta or a real database. Open: `inFlight()` takes the 100 least recently updated `SENT`/`DELIVERED` rows, so rows that never progress could eventually block newer ones.
 
 ## Partially implemented / in flux
 - Header/nav: many items commented out (Internships, Marketplace, Webinar, Contact) and "Avatar Learning" button temporarily hidden ([client/data/navigation.ts](client/data/navigation.ts), recent commits).
