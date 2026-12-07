@@ -81,6 +81,8 @@ export interface AutomationStore {
   /** Moves QUEUED -> SENDING for exactly one caller. Returns null if someone else got it. */
   claim(id: string, now: Date): Promise<ExecutionRecord | null>;
   updateExecution(id: string, patch: ExecutionPatch): Promise<ExecutionRecord>;
+  /** Applies the patch only while the execution still has status `from`. Returns false (writing nothing) otherwise. */
+  transition(id: string, from: ExecStatus, patch: ExecutionPatch): Promise<boolean>;
   /** Executions that were handed to WhatsApp and whose delivery state may still change. */
   inFlight(limit: number): Promise<ExecutionRecord[]>;
   countsByStatus(): Promise<Record<string, number>>;
@@ -114,6 +116,8 @@ const execFrom = (r: any): ExecutionRecord => ({
   sentAt: r.sentAt ?? null,
   updatedAt: r.updatedAt ?? null,
 });
+
+const execData = ({ params, history, ...rest }: ExecutionPatch) => ({ ...rest, ...(params ? { params: params as unknown as object } : {}), ...(history ? { history: history as unknown as object } : {}) });
 
 export class PrismaAutomationStore implements AutomationStore {
   constructor(private readonly db: AutomationDb) {}
@@ -171,8 +175,11 @@ export class PrismaAutomationStore implements AutomationStore {
     return r.count === 1 ? this.getExecution(id) : null;
   }
   async updateExecution(id: string, patch: ExecutionPatch) {
-    const { params, history, ...rest } = patch;
-    return execFrom(await this.db.automationExecution.update({ where: { id }, data: { ...rest, ...(params ? { params: params as unknown as object } : {}), ...(history ? { history: history as unknown as object } : {}) } }));
+    return execFrom(await this.db.automationExecution.update({ where: { id }, data: execData(patch) }));
+  }
+  async transition(id: string, from: ExecStatus, patch: ExecutionPatch) {
+    const r = await this.db.automationExecution.updateMany({ where: { id, status: from }, data: execData(patch) });
+    return r.count === 1;
   }
   async inFlight(limit: number) {
     return (await this.db.automationExecution.findMany({ where: { status: { in: ["SENT", "DELIVERED"] }, messageId: { not: null } }, orderBy: { updatedAt: "asc" }, take: limit })).map(execFrom);
@@ -250,6 +257,11 @@ export class MemoryAutomationStore implements AutomationStore {
     if (!e) throw new Error("not found");
     Object.assign(e, structuredClone(patch), { updatedAt: this.clock() });
     return structuredClone(e);
+  }
+  async transition(i: string, from: ExecStatus, patch: ExecutionPatch) {
+    if (this.execs.find((x) => x.id === i)?.status !== from) return false;
+    await this.updateExecution(i, patch);
+    return true;
   }
   async inFlight(limit: number) {
     return this.execs.filter((e) => (e.status === "SENT" || e.status === "DELIVERED") && e.messageId).slice(0, limit).map((e) => structuredClone(e));
