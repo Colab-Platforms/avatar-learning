@@ -1,10 +1,12 @@
 "use client";
 
-import { useState } from "react";
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { Suspense, useCallback, useEffect, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useQuery } from "@tanstack/react-query";
 import { ChevronRight, Target } from "lucide-react";
 import { EmptyState, ErrorNote, formatWhen, PageHeader, Panel } from "@/components/business-admin/ui";
 import { BookedDemoLeadDetails } from "@/components/business-admin/leads/BookedDemoLeadDetails";
+import { Pager } from "@/components/business-admin/monitoring/parts";
 import { requestedProductList } from "@/lib/adoptionProductNames";
 import { fetchBookedDemoLeads } from "@/lib/bookedDemoLeadsApi";
 import { describeApiError } from "@/lib/businessAdminApi";
@@ -23,15 +25,34 @@ function ProductTags({ tools }: { tools: string[] }) {
   );
 }
 
-export default function BookedDemoLeadsPage() {
+function BookedDemoLeadsContent() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const rawPage = searchParams.get("page");
+  const parsedPage = Number(rawPage);
+  const page = Number.isSafeInteger(parsedPage) && parsedPage > 0 ? parsedPage : 1;
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const leads = useInfiniteQuery({
-    queryKey: ["business-admin", "booked-demo-leads"],
-    queryFn: ({ pageParam }) => fetchBookedDemoLeads(pageParam),
-    initialPageParam: null as string | null,
-    getNextPageParam: (page) => page.nextCursor ?? undefined,
+  const leads = useQuery({
+    queryKey: ["business-admin", "booked-demo-leads", page],
+    queryFn: ({ signal }) => fetchBookedDemoLeads(page, signal),
   });
-  const items = leads.data?.pages.flatMap((page) => page.items) ?? [];
+  const pageHref = useCallback((nextPage: number) => {
+    const params = new URLSearchParams(searchParams.toString());
+    if (nextPage === 1) params.delete("page");
+    else params.set("page", String(nextPage));
+    const query = params.toString();
+    return query ? `${pathname}?${query}` : pathname;
+  }, [pathname, searchParams]);
+
+  const resolvedPage = leads.data?.currentPage;
+  useEffect(() => {
+    if (!leads.isSuccess || leads.isFetching || resolvedPage === undefined) return;
+    const canonicalPage = resolvedPage === 1 ? null : String(resolvedPage);
+    if (rawPage !== canonicalPage) router.replace(pageHref(resolvedPage), { scroll: false });
+  }, [leads.isFetching, leads.isSuccess, pageHref, rawPage, resolvedPage, router]);
+
+  const items = leads.data?.data ?? [];
   const selectedLead = items.find((lead) => lead.id === selectedId);
 
   return (
@@ -113,15 +134,29 @@ export default function BookedDemoLeadsPage() {
             ))}
           </ul>
 
-          {leads.hasNextPage && (
-            <button type="button" className="mt-4 text-sm font-medium text-brand-400 hover:underline disabled:opacity-50" disabled={leads.isFetching} onClick={() => void leads.fetchNextPage()}>
-              {leads.isFetchingNextPage ? "Loading…" : "Load more"}
-            </button>
+          {leads.data && (
+            <Pager
+              page={leads.data.currentPage}
+              total={leads.data.totalRecords}
+              pageSize={leads.data.pageSize}
+              onPage={(nextPage) => {
+                setSelectedId(null);
+                router.push(pageHref(nextPage));
+              }}
+            />
           )}
         </>
       )}
 
       {selectedLead && <BookedDemoLeadDetails lead={selectedLead} onClose={() => setSelectedId(null)} />}
     </>
+  );
+}
+
+export default function BookedDemoLeadsPage() {
+  return (
+    <Suspense fallback={<p role="status" className="text-sm text-white/55">Loading demo requests…</p>}>
+      <BookedDemoLeadsContent />
+    </Suspense>
   );
 }

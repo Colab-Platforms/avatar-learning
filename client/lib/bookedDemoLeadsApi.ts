@@ -16,7 +16,12 @@ export interface BookedDemoLead {
   createdAt: string;
 }
 
-export async function fetchBookedDemoLeads(cursor: string | null): Promise<{ items: BookedDemoLead[]; nextCursor: string | null }> {
-  const { data } = await apiClient.get("/business-admin/leads/booked-demo", { params: { cursor } });
+export async function fetchBookedDemoLeads(page: number, signal?: AbortSignal): Promise<{
+  data: BookedDemoLead[];
+  currentPage: number;
+  pageSize: number;
+  totalRecords: number;
+}> {
+  const { data } = await apiClient.get("/business-admin/leads/booked-demo", { params: { page }, signal });
   return data.data;
 }
