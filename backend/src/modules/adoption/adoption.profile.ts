@@ -158,7 +158,12 @@ demoRouter.post(
         name: Joi.string().trim().min(2).max(120).required().messages({ "any.required": "Name is required.", "string.min": "Name is required." }),
         email: Joi.string().trim().lowercase().email().max(254).required().messages({ "string.email": "Enter a valid email.", "any.required": "Email is required." }),
         company: Joi.string().trim().max(160).allow(""),
-        phone,
+        // Required for demo requests (the profile's phone stays optional).
+        phone: Joi.string().trim().pattern(/^\+?[0-9 ()-]{7,20}$/).required().messages({
+          "string.pattern.base": "Enter a valid phone number.",
+          "string.empty": "Phone number is required.",
+          "any.required": "Phone number is required.",
+        }),
         role: Joi.string().valid(...ROLES).required().messages({ "any.only": "Choose your role.", "any.required": "Choose your role." }),
         companySize: Joi.string().valid(...COMPANY_SIZES).required().messages({ "any.only": "Choose your company size.", "any.required": "Choose your company size." }),
         tools: Joi.array().items(Joi.string().valid(...PRODUCT_KEYS)).min(1).unique().required().messages({ "array.min": "Choose at least one tool.", "any.required": "Choose at least one tool." }),
