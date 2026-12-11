@@ -3,6 +3,7 @@
 import { useEffect, useState, useMemo } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
+import { investorDocumentYear } from "@/lib/investorFinancialYear";
 import {
   Landmark,
   FileText,
@@ -52,13 +53,8 @@ export function InvestorsSection() {
 
   const selectedCategory = categories.find((c) => c.id === selectedId) ?? null;
 
-  const extractYearFromName = (name: string) => {
-    const matches = name.match(/20\d{2}/g);
-    return matches ? matches[matches.length - 1] : null;
-  };
-
-  const extractYear = (doc: { name: string; createdAt: string }) =>
-    extractYearFromName(doc.name) ?? String(new Date(doc.createdAt).getFullYear());
+  // Financial-year folder (1 April – 31 March), derived from the date in the document name.
+  const extractYear = investorDocumentYear;
 
   const filteredDocuments = useMemo(() => {
     if (!selectedCategory) return [];

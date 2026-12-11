@@ -22,6 +22,7 @@ import { ScrollReveal } from "@/components/ui";
 import { EcosystemHeader } from "@/components/ai-ecosystem/EcosystemHeader";
 import { EcosystemFooter } from "@/components/ai-ecosystem/EcosystemFooter";
 import { CursorGlow } from "@/components/ai-ecosystem/CursorGlow";
+import { investorDocumentYear } from "@/lib/investorFinancialYear";
 import {
   fetchInvestorCategories,
   type InvestorCategory,
@@ -58,13 +59,8 @@ import {
 
   const selectedCategory = categories.find((c) => c.id === selectedId) ?? null;
 
-  const extractYearFromName = (name: string) => {
-    const matches = name.match(/20\d{2}/g);
-    return matches ? matches[matches.length - 1] : null;
-  };
-
-  const extractYear = (doc: { name: string; createdAt: string }) =>
-    extractYearFromName(doc.name) ?? String(new Date(doc.createdAt).getFullYear());
+  // Financial-year folder (1 April – 31 March), derived from the date in the document name.
+  const extractYear = investorDocumentYear;
 
   const filteredDocuments = useMemo(() => {
     if (!selectedCategory) return [];
