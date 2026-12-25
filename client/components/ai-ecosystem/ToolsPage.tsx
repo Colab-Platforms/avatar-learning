@@ -5,13 +5,14 @@ import Link from "next/link";
 import { createPortal } from "react-dom";
 import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
-import { PRODUCTS } from "./data";
+import { PRODUCTS, SERVICES, type Price } from "./data";
 import { ProductDetailPanel } from "./ProductShowcase";
+import { ComboOffer, SERVICE_ICONS, ServiceDetailPanel } from "./ServicesSection";
 import { useToolsReveal } from "./ToolsPageLoader";
 
 /**
- * Dedicated /tools showcase. Every animation here is scoped to this component
- * (".tp-" classes in the <style> below, rendered only on /tools); nothing is
+ * Services page (/services): combo offer, tools and services. Every animation here is scoped to this component
+ * (".tp-" classes in the <style> below, rendered only on /services); nothing is
  * global, and observers/listeners are cleaned up on unmount.
  */
 
@@ -48,8 +49,7 @@ const ICONS: Record<string, React.ReactNode> = {
 const mono: React.CSSProperties = { fontFamily: "var(--font-geist-mono),ui-monospace,monospace" };
 
 /** Accessible animated dialog: focus trap, Escape, backdrop click, scroll lock, focus restore. */
-function ToolDialog({ index, onClose }: { index: number; onClose: () => void }) {
-  const p = PRODUCTS[index];
+function ToolDialog({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
   const panelRef = useRef<HTMLDivElement>(null);
   const [closing, setClosing] = useState(false);
 
@@ -95,22 +95,84 @@ function ToolDialog({ index, onClose }: { index: number; onClose: () => void }) 
         <button type="button" onClick={close} aria-label="Close" className="tp-close">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
         </button>
-        {/* The original homepage product panel: number, category, heading, description,
-            feature badges, "Ask about …" CTA and the dashboard preview. */}
-        <div className="tp-scroll">
-          <ProductDetailPanel product={p} index={index} titleId="tp-dialog-title" />
-        </div>
+        <div className="tp-scroll">{children}</div>
       </div>
     </div>,
     document.body,
   );
 }
 
+type FlipCardProps = { n: number; icon: React.ReactNode; name: string; sub: string; desc: string; price: Price; bullets: string[]; onOpen: (el: HTMLButtonElement) => void };
+
+function CardPrice({ price }: { price: Price }) {
+  return (
+    <span className="tp-card-price">
+      <strong>{price.amount}</strong>
+      {price.unit && <span> {price.unit}</span>}
+    </span>
+  );
+}
+
+/** One tool or service: flips to its key features on hover, opens the details popup on click. */
+function FlipCard({ n, icon, name, sub, desc, price, bullets, onOpen }: FlipCardProps) {
+  return (
+    <li className="tp-card-wrap">
+      <button
+        type="button"
+        className="tp-card"
+        onClick={(e) => onOpen(e.currentTarget)}
+        aria-haspopup="dialog"
+      >
+        {/* Flip card (Uiverse.io by ElSombrero2, recoloured): front = the card as before; on hover
+            (mouse) or keyboard focus it turns over to the back — key features inside a spinning cyan border. */}
+        <span className="tp-flip">
+          <span className="tp-face tp-front">
+            <span className="tp-card-top">
+              <span className="tp-icon">{icon}</span>
+              <span style={{ ...mono, fontSize: 12, color: "#8a939e" }}>{String(n).padStart(2, "0")}</span>
+            </span>
+            <span className="tp-card-name">{name}</span>
+            <span className="tp-card-sub">{sub}</span>
+            <span className="tp-card-desc">{desc}</span>
+            <CardPrice price={price} />
+            <span className="tp-card-cta">
+              Explore
+              <span aria-hidden="true" className="tp-arrow">→</span>
+            </span>
+          </span>
+          <span className="tp-face tp-back" aria-hidden="true">
+            <span className="tp-back-inner">
+              <span className="tp-card-top">
+                <span className="tp-icon tp-icon-on">{icon}</span>
+                <span style={{ ...mono, fontSize: 12, color: "#8a939e" }}>{String(n).padStart(2, "0")}</span>
+              </span>
+              <span className="tp-card-name">{name}</span>
+              <span className="tp-back-label">Key features</span>
+              <span className="tp-back-list">
+                {bullets.map((b) => (
+                  <span key={b} className="tp-back-item">
+                    <span className="tp-back-dot" />
+                    {b}
+                  </span>
+                ))}
+              </span>
+              <CardPrice price={price} />
+              <span className="tp-card-cta">
+                View details
+                <span className="tp-arrow">→</span>
+              </span>
+            </span>
+          </span>
+        </span>
+      </button>
+    </li>
+  );
+}
+
 export function ToolsPage() {
-  const gridRef = useRef<HTMLUListElement>(null);
-  const cardRefs = useRef<(HTMLButtonElement | null)[]>([]);
-  const [open, setOpen] = useState<number | null>(null);
-  const lastTrigger = useRef<number | null>(null);
+  const gridRef = useRef<HTMLDivElement>(null); // holds both card grids
+  const [open, setOpen] = useState<{ kind: "tool" | "service"; index: number } | null>(null);
+  const lastTrigger = useRef<HTMLButtonElement | null>(null);
 
   // False while the /tools intro loader covers the page; entrance animations wait for it.
   const revealed = useToolsReveal();
@@ -157,15 +219,15 @@ export function ToolsPage() {
     return () => io.disconnect();
   }, [revealed]);
 
-  const openTool = (i: number) => {
-    lastTrigger.current = i;
-    setOpen(i);
+  const openCard = (kind: "tool" | "service", index: number, el: HTMLButtonElement) => {
+    lastTrigger.current = el;
+    setOpen({ kind, index });
   };
   const closeTool = () => {
     setOpen(null);
-    const i = lastTrigger.current;
+    const el = lastTrigger.current;
     // Restore focus to the card without the focus ring/flip (it would turn the card over by itself after Esc).
-    if (i !== null) requestAnimationFrame(() => cardRefs.current[i]?.focus({ focusVisible: false } as FocusOptions));
+    if (el) requestAnimationFrame(() => el.focus({ focusVisible: false } as FocusOptions));
   };
 
   return (
@@ -175,77 +237,55 @@ export function ToolsPage() {
       <div aria-hidden="true" className="tp-glow tp-glow-a" />
       <div aria-hidden="true" className="tp-glow tp-glow-b" />
 
-      <div className="tp-container">
+      <div ref={gridRef} className="tp-container">
         <header className="tp-hero">
           <p className="tp-label tp-enter" style={{ animationDelay: "0ms" }}>
             <span aria-hidden="true" className="tp-dash" />
-            Our AI ecosystem
+            Our services
           </p>
           <h1 id="tp-title" className="tp-title">
             <span className="tp-enter" style={{ animationDelay: "80ms" }}>One Ecosystem. </span>
             <span className="tp-enter tp-title-grad" style={{ animationDelay: "160ms" }}>Endless Powerful Solutions.</span>
           </h1>
           <p className="tp-sub tp-enter" style={{ animationDelay: "240ms" }}>
-            Discover intelligent business AI tools designed to simplify operations, automate workflows, and help your organization grow.
+            AI tools that run your daily operations, and a team that builds your website, app and marketing.
           </p>
         </header>
 
-        <ul ref={gridRef} className="tp-cards" aria-label="Avatar AI Adoption tools">
+        <div className="tp-enter" style={{ animationDelay: "320ms" }}>
+          <ComboOffer />
+        </div>
+
+        <div className="tp-group">
+          <h2 className="tp-group-title">AI business tools</h2>
+          <p className="tp-group-sub">Start with one. Add more as you grow.</p>
+        </div>
+        <ul className="tp-cards" aria-label="Avatar AI Adoption tools">
           {PRODUCTS.map((p, i) => (
-            <li key={p.slug} className="tp-card-wrap">
-              <button
-                ref={(el) => { cardRefs.current[i] = el; }}
-                type="button"
-                className="tp-card"
-                onClick={() => openTool(i)}
-                aria-haspopup="dialog"
-              >
-                {/* Flip card (Uiverse.io by ElSombrero2, recoloured): front = the card as before; on hover
-                    (mouse) or keyboard focus it turns over to the back — key features inside a spinning cyan border. */}
-                <span className="tp-flip">
-                  <span className="tp-face tp-front">
-                    <span className="tp-card-top">
-                      <span className="tp-icon">{ICONS[p.slug]}</span>
-                      <span style={{ ...mono, fontSize: 12, color: "#8a939e" }}>{String(i + 1).padStart(2, "0")}</span>
-                    </span>
-                    <span className="tp-card-name">{DISPLAY_NAME[p.slug] ?? p.name}</span>
-                    <span className="tp-card-sub">{SUBTITLES[p.slug]}</span>
-                    <span className="tp-card-desc">{p.desc}</span>
-                    <span className="tp-card-cta">
-                      Explore
-                      <span aria-hidden="true" className="tp-arrow">→</span>
-                    </span>
-                  </span>
-                  <span className="tp-face tp-back" aria-hidden="true">
-                    <span className="tp-back-inner">
-                      <span className="tp-card-top">
-                        <span className="tp-icon tp-icon-on">{ICONS[p.slug]}</span>
-                        <span style={{ ...mono, fontSize: 12, color: "#8a939e" }}>{String(i + 1).padStart(2, "0")}</span>
-                      </span>
-                      <span className="tp-card-name">{DISPLAY_NAME[p.slug] ?? p.name}</span>
-                      <span className="tp-back-label">Key features</span>
-                      <span className="tp-back-list">
-                        {p.bullets.map((b) => (
-                          <span key={b} className="tp-back-item">
-                            <span className="tp-back-dot" />
-                            {b}
-                          </span>
-                        ))}
-                      </span>
-                      <span className="tp-card-cta">
-                        View details
-                        <span className="tp-arrow">→</span>
-                      </span>
-                    </span>
-                  </span>
-                </span>
-              </button>
-            </li>
+            <FlipCard key={p.slug} n={i + 1} icon={ICONS[p.slug]} name={DISPLAY_NAME[p.slug] ?? p.name} sub={SUBTITLES[p.slug]} desc={p.desc} price={p.price} bullets={p.bullets} onOpen={(el) => openCard("tool", i, el)} />
+          ))}
+        </ul>
+
+        <div className="tp-group">
+          <h2 className="tp-group-title">Development, marketing and more</h2>
+          <p className="tp-group-sub">Tell us what you need. Our team does the work for you.</p>
+        </div>
+        <ul className="tp-cards tp-cards-3" aria-label="Development and marketing services">
+          {SERVICES.map((s, i) => (
+            <FlipCard key={s.slug} n={i + 1} icon={SERVICE_ICONS[s.slug]} name={s.name} sub={s.sub} desc={s.desc} price={s.price} bullets={s.bullets} onOpen={(el) => openCard("service", i, el)} />
           ))}
         </ul>
       </div>
 
-      {open !== null && <ToolDialog index={open} onClose={closeTool} />}
+      {open && (
+        <ToolDialog onClose={closeTool}>
+          {open.kind === "tool" ? (
+            <ProductDetailPanel product={PRODUCTS[open.index]} index={open.index} titleId="tp-dialog-title" />
+          ) : (
+            <ServiceDetailPanel service={SERVICES[open.index]} titleId="tp-dialog-title" />
+          )}
+        </ToolDialog>
+      )}
     </section>
   );
 }
@@ -273,12 +313,17 @@ const TP_CSS = `
 .tp-enter { animation: tpEnter .55s cubic-bezier(.2,.7,.1,1) both }
 .tp-hold .tp-enter { animation: none } /* held (static, visible) under the intro loader; plays once it fades */
 
-.tp-cards { list-style: none; margin: clamp(40px,5vw,64px) 0 0; padding: 0; display: grid; gap: 16px; grid-template-columns: repeat(4,minmax(0,1fr)) }
-@media (max-width: 1023px) { .tp-cards { grid-template-columns: repeat(2,minmax(0,1fr)) } }
-@media (max-width: 599px) { .tp-cards { grid-template-columns: minmax(0,1fr) } }
+.tp-group { margin-top: clamp(48px,6vw,80px) }
+.tp-group-title { margin: 0; font-size: clamp(26px,3vw,36px); line-height: 1.15; letter-spacing: -0.03em; font-weight: 600; color: #f4f6f8; text-wrap: balance }
+.tp-group-sub { margin: 10px 0 0; font-size: 16px; line-height: 1.5; color: #a3abb5 }
+
+.tp-cards { list-style: none; margin: 24px 0 0; padding: 0; display: grid; gap: 16px; grid-template-columns: repeat(4,minmax(0,1fr)) }
+.tp-cards.tp-cards-3 { grid-template-columns: repeat(3,minmax(0,1fr)) }
+@media (max-width: 1023px) { .tp-cards, .tp-cards.tp-cards-3 { grid-template-columns: repeat(2,minmax(0,1fr)) } }
+@media (max-width: 599px) { .tp-cards, .tp-cards.tp-cards-3 { grid-template-columns: minmax(0,1fr) } }
 .tp-card-wrap { display: flex }
-.tp-cards.tp-armed .tp-card-wrap { opacity: 0; transform: translateY(18px); transition: opacity .45s cubic-bezier(.2,.7,.1,1), transform .45s cubic-bezier(.2,.7,.1,1) }
-.tp-cards.tp-armed .tp-card-wrap.tp-in { opacity: 1; transform: none }
+.tp-armed .tp-card-wrap { opacity: 0; transform: translateY(18px); transition: opacity .45s cubic-bezier(.2,.7,.1,1), transform .45s cubic-bezier(.2,.7,.1,1) }
+.tp-armed .tp-card-wrap.tp-in { opacity: 1; transform: none }
 
 /* The button is the 3D stage; the front face carries the card's look (unchanged). */
 .tp-card { width: 100%; display: flex; padding: 0; border: 0; border-radius: 18px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; perspective: 1200px }
@@ -324,7 +369,9 @@ const TP_CSS = `
 .tp-card-name { font-size: 19px; font-weight: 600; letter-spacing: -0.015em; color: #f4f6f8 }
 .tp-card-sub { font-size: 13px; color: #8fe9f2 }
 .tp-card-desc { font-size: 14px; line-height: 1.55; color: #a3abb5; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden }
-.tp-card-cta { margin-top: auto; padding-top: 10px; display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 500; color: #f4f6f8 }
+.tp-card-price { margin-top: auto; padding-top: 12px; font-size: 13.5px; line-height: 1.35; color: #c3cad2 }
+.tp-card-price strong { font-size: 24px; font-weight: 600; letter-spacing: -0.025em; color: #f4f6f8 }
+.tp-card-cta { padding-top: 6px; display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 500; color: #f4f6f8 }
 .tp-arrow { display: inline-block; transition: transform .25s ease; color: #6fe3ef }
 
 .tp-backdrop { position: fixed; inset: 0; z-index: 1000; font-family: var(--font-geist-sans), system-ui, sans-serif; color: #f4f6f8; display: flex; align-items: center; justify-content: center; padding: 24px; background: rgba(3,4,6,.72); backdrop-filter: blur(4px); animation: tpFade .25s ease both }
@@ -353,7 +400,7 @@ const TP_CSS = `
 
 @media (prefers-reduced-motion: reduce) {
   .tp-enter, .tp-glow-a, .tp-backdrop, .tp-dialog { animation: none !important }
-  .tp-cards.tp-armed .tp-card-wrap { opacity: 1; transform: none; transition: none }
+  .tp-armed .tp-card-wrap { opacity: 1; transform: none; transition: none }
   .tp-card, .tp-flip, .tp-front, .tp-arrow { transition: none }
 }
 `;

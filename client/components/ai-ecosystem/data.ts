@@ -66,8 +66,15 @@ export const BARRIER_STATS: BarrierStat[] = [
   { v: 50, t: "Cite high cost and uncertainty", d: "of businesses are unsure about ROI and costs." },
 ];
 
+/** Shown as: amount (large) + unit, e.g. "₹100" "per user / month onwards". */
+export interface Price {
+  amount: string;
+  unit?: string;
+}
+
 export interface Product {
   name: string;
+  price: Price;
   plain: string;
   slug: string;
   tag?: string;
@@ -81,6 +88,7 @@ export const PRODUCTS: Product[] = [
     name: "CRM",
     plain: "Sales pipeline",
     slug: "crm",
+    price: { amount: "₹300", unit: "per user / month onwards" },
     desc: "Keep every lead, customer and deal in one place. Your team sees who to call next, and follow-ups go out on time without anyone chasing them.",
     cta: "Ask about CRM",
     bullets: ["Lead tracking", "Automated follow-ups", "Team dashboards"],
@@ -89,22 +97,25 @@ export const PRODUCTS: Product[] = [
     name: "OMS",
     plain: "Order tracking",
     slug: "orders",
+    price: { amount: "₹1,000", unit: "per 1,000 orders / month onwards" },
     desc: "Track every order from purchase to delivery on one dashboard. Stock updates on its own, so you always know what is ready to ship and what needs restocking.",
     cta: "Ask about OMS",
     bullets: ["Order status", "Inventory updates", "Delivery status"],
   },
   {
-    name: "Script Automation",
+    name: "Automation Tools",
     plain: "Workflow automation",
     slug: "script",
+    price: { amount: "₹2,000", unit: "one-time" },
     desc: "Automate the repetitive steps in your daily work. Set a trigger once, and messages, task assignments and follow-ups run on their own, so your team can focus on the work that matters.",
-    cta: "Ask about Script Automation",
+    cta: "Ask about Automation Tools",
     bullets: ["Automated workflows", "Instant follow-ups", "Fewer manual tasks"],
   },
   {
     name: "LMS",
     plain: "Team training",
     slug: "learning",
+    price: { amount: "₹200", unit: "per user / month" },
     desc: "Give your team ready-made AI courses they can take at their own pace. Track progress, award certificates and add new lessons as your tools and needs grow.",
     cta: "Ask about LMS",
     bullets: ["Ready-made AI courses", "Progress tracking", "Certificates"],
@@ -113,6 +124,7 @@ export const PRODUCTS: Product[] = [
     name: "Recruitment CRM",
     plain: "Hiring pipeline",
     slug: "recruitment",
+    price: { amount: "₹300", unit: "per user / month" },
     desc: "Track every candidate from application to offer in one pipeline. Schedule interviews, share feedback and see where each opening stands without chasing emails.",
     cta: "Ask about Recruitment CRM",
     bullets: ["Candidate tracking", "Interview scheduling", "Hiring dashboards"],
@@ -121,6 +133,7 @@ export const PRODUCTS: Product[] = [
     name: "HRMS",
     plain: "HR & attendance",
     slug: "hrms",
+    price: { amount: "₹100", unit: "per user / month onwards" },
     desc: "Manage attendance, leave and employee records in one place. Staff check in from their phones, managers approve leave in a tap and payroll gets accurate numbers.",
     cta: "Ask about HRMS",
     bullets: ["Attendance tracking", "Leave approvals", "Employee records"],
@@ -129,6 +142,7 @@ export const PRODUCTS: Product[] = [
     name: "IMS",
     plain: "Inventory management",
     slug: "inventory",
+    price: { amount: "₹1,000", unit: "per 1,000 orders / month onwards" },
     desc: "See stock levels across every location in real time. Get alerts before items run out, and know exactly what to reorder and when.",
     cta: "Ask about IMS",
     bullets: ["Live stock levels", "Low-stock alerts", "Reorder planning"],
@@ -137,12 +151,136 @@ export const PRODUCTS: Product[] = [
     name: "Custom",
     plain: "Custom tools",
     slug: "custom",
+    price: { amount: "Custom quote" },
     tag: "Built for you",
     desc: "Tell us how your business runs and we will build a tool around it. We handle the design, connect it to your existing systems and stay on to support it.",
     cta: "Plan a custom build",
     bullets: ["Needs assessment", "Custom build", "Ongoing support"],
   },
 ];
+
+export interface Service {
+  name: string;
+  price: Price;
+  slug: string;
+  /** Card subtitle. */
+  sub: string;
+  /** Card text. */
+  desc: string;
+  /** Popup text. */
+  info: string;
+  bullets: string[];
+  /** Popup: what we do, step by step. */
+  steps: { t: string; d: string }[];
+}
+
+/** Done-for-you services (Services page, /services). Not tools: they have no product key or tool access. */
+export const SERVICES: Service[] = [
+  {
+    name: "Web Development",
+    slug: "web",
+    price: { amount: "₹999", unit: "per page onwards" },
+    sub: "Websites & Landing Pages",
+    desc: "Business websites and landing pages, designed and built around what you sell.",
+    info: "Your website is often the first thing a customer checks. We design and build one that explains what you do, works well on phones and makes it easy to contact you or buy.",
+    bullets: ["Business websites", "Landing pages", "Online stores"],
+    steps: [
+      { t: "Design", d: "Page layouts that match your brand and lead visitors to the next step." },
+      { t: "Build", d: "A fast site that works on phones, tablets and computers." },
+      { t: "Connect", d: "Enquiry forms, WhatsApp, payments or your CRM, linked to the site." },
+      { t: "Look after", d: "Updates and fixes once the site is live." },
+    ],
+  },
+  {
+    name: "App Development",
+    slug: "app",
+    price: { amount: "₹9,999", unit: "onwards" },
+    sub: "Mobile Apps",
+    desc: "Mobile apps for your customers or your team, from first idea to launch.",
+    info: "Have an idea for an app, or a process your team should run from their phones? We plan the screens, build the app and help you launch it.",
+    bullets: ["Customer apps", "Team apps", "Launch support"],
+    steps: [
+      { t: "Plan", d: "We agree on who will use the app and what it must do first." },
+      { t: "Design", d: "Clear screens you can review before we build." },
+      { t: "Build and test", d: "We develop the app and check it on real phones." },
+      { t: "Launch", d: "Help with app store listing, then updates as you grow." },
+    ],
+  },
+  {
+    name: "Digital Marketing",
+    slug: "marketing",
+    price: { amount: "₹4,999", unit: "per month onwards" },
+    sub: "Campaigns & Lead Generation",
+    desc: "Online campaigns that help the right customers find you and get in touch.",
+    info: "Reach people who are already looking for what you sell. We plan your campaigns, run them and show you what each one brings in.",
+    bullets: ["Search and social ads", "SEO", "Campaign reports"],
+    steps: [
+      { t: "Find your audience", d: "Who your customers are and where they spend time online." },
+      { t: "Run ads", d: "Search and social campaigns within the budget you set." },
+      { t: "Improve search", d: "Page content and structure that help you show up on Google." },
+      { t: "Report", d: "Simple numbers: what was spent and which enquiries came in." },
+    ],
+  },
+  {
+    name: "Social Media Management",
+    slug: "social",
+    price: { amount: "₹1,999", unit: "per month onwards" },
+    sub: "Content & Page Management",
+    desc: "We plan, create and publish your posts, so your pages stay active.",
+    info: "Posting regularly is hard when you are running a business. We take over the planning, design and publishing, and you approve what goes out.",
+    bullets: ["Content calendar", "Post design", "Publishing"],
+    steps: [
+      { t: "Plan", d: "A content calendar built around your offers and events." },
+      { t: "Create", d: "Posts, captions and reels in your brand style." },
+      { t: "Publish", d: "Regular posting on the platforms your customers use." },
+      { t: "Review", d: "A look at what worked, to plan the next set of posts." },
+    ],
+  },
+  {
+    name: "UGC Video Production",
+    slug: "ugc",
+    price: { amount: "₹2,999", unit: "per video onwards" },
+    sub: "Creator-Style Videos",
+    desc: "Creator-style videos that show your product in use, ready for social and ads.",
+    info: "UGC means user-generated content: natural, phone-style videos of people using a product. We handle the idea, script and edit, so you get clips ready to post.",
+    bullets: ["Script and concept", "Creator-style videos", "Ready for ads"],
+    steps: [
+      { t: "Concept", d: "Ideas and hooks based on your product and customer." },
+      { t: "Script", d: "Short, natural lines that sound like a real person." },
+      { t: "Shoot", d: "Videos that show the product being used." },
+      { t: "Edit", d: "Captions and cuts sized for reels, shorts and ads." },
+    ],
+  },
+  {
+    name: "Project Management",
+    slug: "project",
+    price: { amount: "₹9,999", unit: "per month onwards" },
+    sub: "Planning & Delivery",
+    desc: "We plan the work, coordinate the people and keep your project moving.",
+    info: "When several people or vendors are involved, things slip. We set the plan, follow up on every task and keep you updated, so you always know where the project stands.",
+    bullets: ["Project plan", "Task follow-ups", "Status updates"],
+    steps: [
+      { t: "Plan", d: "Scope, tasks, owners and dates agreed at the start." },
+      { t: "Coordinate", d: "One point of contact for your team and vendors." },
+      { t: "Track", d: "Delays and blockers raised early, not at the deadline." },
+      { t: "Update", d: "Regular status notes in plain language." },
+    ],
+  },
+];
+
+export const COMBO_OFFER = {
+  slug: "combo",
+  services: ["Web Development", "Digital Marketing"],
+  price: "₹4,999/-",
+  unit: "per month",
+  desc: "Get your business online and start reaching customers, with both services in one package.",
+  /** Filled into the demo form, so the team sees which offer the visitor asked for. */
+  request: "Combo offer ₹4,999/month: Web Development + Digital Marketing",
+};
+
+/** /book-demo?service=<slug>: the text filled into the demo form, or "" for an unknown slug. */
+export const serviceRequest = (slug: string | null) =>
+  slug === COMBO_OFFER.slug ? COMBO_OFFER.request : SERVICES.find((s) => s.slug === slug)?.name ?? "";
 
 export interface Role {
   name: string;
@@ -285,7 +423,7 @@ export const MARQUEE_ITEMS = [
 ];
 
 export const NAV_LINKS = [
-  { href: "/tools", label: "Tools" },
+  { href: "/services", label: "Services" },
   // Temporarily hidden from the navbar (desktop + mobile menu). The homepage
   // sections (#how, #who) are unchanged; uncomment to bring the tabs back.
   // { href: "#how", label: "How it works" },
@@ -316,12 +454,12 @@ export const FOOTER_PRODUCTS = [
   "OMS – Order Management",
   "IMS – Inventory Management",
   "Recruitment CRM",
-  "Script Automation",
+  "Automation Tools",
 ];
 
 export const FOOTER_COMPANY = [
   { label: "About Us", href: "/about" },
-  { label: "Our Solutions", href: "/tools" },
+  { label: "Services", href: "/services" },
   { label: "How It Works", href: "/#how" },
   { label: "Blogs", href: "/blogs" },
   { label: "Investors", href: "/investors" },

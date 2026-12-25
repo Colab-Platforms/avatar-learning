@@ -102,7 +102,7 @@ function StepViz({ index, scale, box }: { index: number; scale: number; box: { w
     const cy = compact ? 128 : 170;
     const rx = compact ? 112 : 200;
     const ry = compact ? 100 : 135;
-    const nodes = ["CRM", "Script Automation", "OMS", "Recruitment CRM", "LMS", "Custom Tools", "HRMS", "IMS"];
+    const nodes = ["CRM", "Automation Tools", "OMS", "Recruitment CRM", "LMS", "Custom Tools", "HRMS", "IMS"];
     const pos = nodes.map((_, j) => {
       const a = -Math.PI / 2 + (j * 2 * Math.PI) / nodes.length;
       return [cx + Math.cos(a) * rx, cy + Math.sin(a) * ry] as const;

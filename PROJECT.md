@@ -22,7 +22,7 @@ Business objectives beyond what code shows (revenue targets, KPIs): UNVERIFIED.
 | Contact form + admin inbox | `modules/contact` | `app/contact`, `app/admin/contacts` |
 | AI chatbot "Ava" (Groq LLM) | `modules/chatbot` | `components/ui/ChatbotAgent.tsx` |
 | Admin dashboard overview | `modules/dashboard` | `app/admin` |
-| Static marketing: AI ecosystem home (`/`), learning (`/learning`), about, blog (static data), legal | — | `app/page.tsx`, `components/ai-ecosystem`, `data/*` |
+| Static marketing: AI ecosystem home (`/`), Services (`/services`: AI tools, development/marketing services, ₹4,999/month combo), learning (`/learning`), about, blog (static data), legal | — | `app/page.tsx`, `components/ai-ecosystem`, `data/*` |
 
 Pages that exist but whose backend is absent/unclear: `app/marketplace`, `app/coming-soon`, `app/onboarded` — UNVERIFIED purpose (not inspected in depth). Blog content is static (`client/data/blogData.ts`), no blog API.
 

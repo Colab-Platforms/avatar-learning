@@ -3,9 +3,14 @@ import { checkApiBase, API_BASE_VAR } from "./lib/apiBaseCheck";
 
 // Vercel Preview builds must have their own development API. Fail the BUILD (clearly) rather than ship a Preview that
 // would silently call the production backend. Production, local dev and non-Vercel builds are not affected.
-const apiCheck = checkApiBase(process.env.VERCEL_ENV, process.env[API_BASE_VAR]);
+const apiCheck = checkApiBase(
+  process.env.VERCEL_ENV,
+  process.env[API_BASE_VAR],
+);
 if (!apiCheck.ok) {
-  throw new Error(`\n\n[avatar-learning] Preview build blocked: ${apiCheck.reason}\n`);
+  throw new Error(
+    `\n\n[avatar-learning] Preview build blocked: ${apiCheck.reason}\n`,
+  );
 }
 
 const nextConfig: NextConfig = {
@@ -17,7 +22,9 @@ const nextConfig: NextConfig = {
   // The AI Adoption Ecosystem page (/) and Avatar Learning (/learning) are untouched.
   async rewrites() {
     return {
-      beforeFiles: [{ source: "/home", destination: "/home-revamp/index.html" }],
+      beforeFiles: [
+        { source: "/home", destination: "/home-revamp/index.html" },
+      ],
       afterFiles: [],
       fallback: [],
     };
@@ -26,10 +33,20 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       { source: "/insights", destination: "/blogs", permanent: true },
-      { source: "/insights/:slug", destination: "/blogs/:slug", permanent: true },
+      {
+        source: "/insights/:slug",
+        destination: "/blogs/:slug",
+        permanent: true,
+      },
       // Book a Demo moved to its clean URL; the query (e.g. ?tools=CRM) is kept automatically.
-      { source: "/adoption/book-demo", destination: "/book-demo", permanent: true },
+      {
+        source: "/adoption/book-demo",
+        destination: "/book-demo",
+        permanent: true,
+      },
       { source: "/book-a-demo", destination: "/book-demo", permanent: true },
+      // The Tools page became the Services page.
+      { source: "/tools", destination: "/services", permanent: true },
       // The AI Adoption About page moved to /about (Avatar Learning's About is now /learning/about).
       { source: "/adoption/about", destination: "/about", permanent: true },
       // Homepage aliases: one homepage URL (https://www.avatarindia.com/). /index is Next's built-in alias of "/";

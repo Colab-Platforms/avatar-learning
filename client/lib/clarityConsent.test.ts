@@ -91,7 +91,7 @@ describe("AI Adoption Meta Pixel", () => {
     assert.equal(ADOPTION_META_PIXEL_ID, "1133469496146606");
   });
   it("one pixel per page: the new pixel on AI Adoption pages, the old (Learning) pixel only on Learning pages", () => {
-    for (const p of ["/", "/about", "/tools", "/blogs/x", "/faq", "/book-demo", "/thank-you"])
+    for (const p of ["/", "/about", "/services", "/blogs/x", "/faq", "/book-demo", "/thank-you"])
       assert.equal(metaPixelFor({ pathname: p, lastSite: "learning" }), "1133469496146606", p);
     for (const p of ["/learning", "/courses", "/direct2hire", "/partners", "/blog/x"])
       assert.equal(metaPixelFor({ pathname: p, lastSite: "adoption" }), META_PIXEL_ID, p);
@@ -99,7 +99,7 @@ describe("AI Adoption Meta Pixel", () => {
     assert.equal(metaPixelFor({ pathname: "/investors", lastSite: "learning" }), META_PIXEL_ID);
   });
   it("applies on AI Adoption pages only", () => {
-    for (const p of ["/", "/about", "/tools", "/blogs", "/blogs/some-post", "/faq", "/book-demo", "/thank-you", "/adoption/privacy-policy"])
+    for (const p of ["/", "/about", "/services", "/blogs", "/blogs/some-post", "/faq", "/book-demo", "/thank-you", "/adoption/privacy-policy"])
       assert.equal(adoptionPixelApplies({ pathname: p, lastSite: null }), true, p);
     for (const p of ["/learning", "/learning/about", "/courses", "/direct2hire", "/partners", "/blog", "/quiz", "/webinar"])
       assert.equal(adoptionPixelApplies({ pathname: p, lastSite: "adoption" }), false, p);

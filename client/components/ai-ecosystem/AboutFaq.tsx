@@ -23,7 +23,7 @@ const QA = [
   },
   {
     q: "How does Avatar AI help businesses with automation?",
-    a: "Tools like CRM, OMS, IMS, HRMS, Recruitment CRM and Script Automation take repetitive work off your team. We set up the right tools, connect them to your existing systems and train your team to use them.",
+    a: "Tools like CRM, OMS, IMS, HRMS, Recruitment CRM and Automation Tools take repetitive work off your team. We set up the right tools, connect them to your existing systems and train your team to use them.",
   },
   {
     q: "Is Avatar Industries a listed company?",

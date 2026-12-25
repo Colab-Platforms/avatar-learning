@@ -23,7 +23,7 @@ const page = (path: string, changeFrequency: Entry["changeFrequency"], priority:
 export default function sitemap(): MetadataRoute.Sitemap {
   const adoption: MetadataRoute.Sitemap = [
     page("/", "weekly", 1),
-    page("/tools", "monthly", 0.9),
+    page("/services", "monthly", 0.9),
     page("/about", "monthly", 0.8),
     page("/blogs", "weekly", 0.8),
     page("/faq", "monthly", 0.7),

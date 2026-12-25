@@ -211,9 +211,11 @@ function ToolsSelect({ value, onChange, invalid }: { value: string[]; onChange: 
 
 type Prefill = { name?: string; email?: string; company?: string };
 
-export function DemoRequestForm({ prefill, initialTools = [] }: { prefill?: Prefill; initialTools?: string[] }) {
+export function DemoRequestForm({ prefill, initialTools = [], initialRequest = "" }: { prefill?: Prefill; initialTools?: string[]; initialRequest?: string }) {
   const [sent, setSent] = useState(false);
-  const [tools, setTools] = useState<string[]>(() => toolSlugs(initialTools));
+  const [tools, setTools] = useState<string[]>(() => toolSlugs(initialRequest ? [...initialTools, "custom"] : initialTools));
+  // Services aren't tools, so a service enquiry (initialRequest) is sent as a custom request.
+  const [customRequest, setCustomRequest] = useState(initialRequest);
   const [toolsError, setToolsError] = useState(false);
   const [sending, setSending] = useState(false);
   const [submitError, setSubmitError] = useState("");
@@ -339,6 +341,7 @@ export function DemoRequestForm({ prefill, initialTools = [] }: { prefill?: Pref
                   invalid={toolsError}
                   onChange={(v) => {
                     setTools(v);
+                    if (!v.includes("custom")) setCustomRequest("");
                     if (v.length) setToolsError(false);
                   }}
                 />
@@ -348,15 +351,17 @@ export function DemoRequestForm({ prefill, initialTools = [] }: { prefill?: Pref
                   </span>
                 )}
               </div>
-              {/* Only rendered while Custom Tools is ticked; unticking unmounts it, which clears its value and validation state. */}
+              {/* Only rendered while Custom Tools is ticked; unticking unmounts it and clears its value. */}
               {tools.includes("custom") && (
                 <label className={styles.fadeIn} style={{ ...labelStyle, gridColumn: "1 / -1" }}>
-                  Which custom tool are you looking for?
+                  Which custom tool or service are you looking for?
                   <input
                     required
                     pattern=".*\S.*"
-                    title="Please describe the tool you need."
+                    title="Please describe the tool or service you need."
                     name="customRequirements"
+                    value={customRequest}
+                    onChange={(e) => setCustomRequest(e.target.value)}
                     type="text"
                     placeholder="e.g. Billing software, ERP, custom CRM"
                     aria-describedby="demo-custom-help"
@@ -365,7 +370,7 @@ export function DemoRequestForm({ prefill, initialTools = [] }: { prefill?: Pref
                     onBlur={onBlurGlow}
                   />
                   <span id="demo-custom-help" style={{ fontSize: 13, color: "#8a939e" }}>
-                    Briefly describe the software or automation solution your business needs.
+                    Briefly describe the software, automation or service your business needs.
                   </span>
                 </label>
               )}

@@ -4,7 +4,7 @@ import { createContext, useContext, useLayoutEffect, useRef, useState } from "re
 import { GeistSans } from "geist/font/sans";
 
 /**
- * Full-screen "AVATAR AI" intro shown only on /tools (rendered by app/tools/page.tsx
+ * Full-screen "AVATAR AI" intro shown only on /services (rendered by app/services/page.tsx
  * through <ToolsLoaderGate>). Based on the Uiverse.io text loader by dexter-st,
  * recoloured to the site's black / white / cyan palette. All CSS is scoped to
  * ".tpl-" classes inside this component, so no other page is affected.
@@ -25,7 +25,7 @@ const SEEN_KEY = "avatar-tools-intro-seen";
 const RevealContext = createContext(true);
 export const useToolsReveal = () => useContext(RevealContext);
 
-/** Wraps the /tools page content: renders the loader above it and tells the page when to animate in. */
+/** Wraps the /services page content: renders the loader above it and tells the page when to animate in. */
 export function ToolsLoaderGate({ children }: { children: React.ReactNode }) {
   const [revealed, setRevealed] = useState(false);
   const [done, setDone] = useState(false);
@@ -110,7 +110,7 @@ export function ToolsPageLoader({ onReveal, onDone }: { onReveal: () => void; on
       <style>{TPL_CSS}</style>
       {/* No JavaScript: never cover the (fully server-rendered) page. */}
       <noscript dangerouslySetInnerHTML={{ __html: "<style>.tpl-root{display:none!important}</style>" }} />
-      <span className="tpl-sr">Loading Avatar AI tools…</span>
+      <span className="tpl-sr">Loading Avatar AI services…</span>
       <div className="tpl-wrapper" aria-hidden="true">
         {[...TEXT].map((ch, i) => (
           <span key={i} className={ch === " " ? "tpl-letter tpl-space" : "tpl-letter"} style={{ animationDelay: `calc(${50 + i * 65}ms * var(--tpl-k))` }}>

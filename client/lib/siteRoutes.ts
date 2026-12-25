@@ -3,7 +3,7 @@
 // (/investors/*, the legal pages), which belong to whichever site the visitor came from (lib/siteContext).
 
 // "/" is the AI Adoption Ecosystem page; "/ai-adaption-ecosystem" now just redirects there.
-const ADOPTION_PATHS = ["/", "/about", "/tools", "/blogs", "/insights", "/thank-you", "/faq", "/book-demo", "/adoption"];
+const ADOPTION_PATHS = ["/", "/about", "/services", "/blogs", "/insights", "/thank-you", "/faq", "/book-demo", "/adoption"];
 // /admin-adaption is the internal Business Admin.
 const ADOPTION_PREFIXES = ["/ai-adaption-ecosystem", "/admin-adaption", "/adoption/", "/blogs/", "/insights/"];
 

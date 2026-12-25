@@ -79,7 +79,7 @@ export function EcosystemFooter() {
           <nav aria-label="Our solutions" style={columnStyle}>
             <strong style={headingStyle}>Our Solutions</strong>
             {FOOTER_PRODUCTS.map((p) => (
-              <a key={p} href="/tools" style={linkStyle}>
+              <a key={p} href="/services" style={linkStyle}>
                 {p}
               </a>
             ))}

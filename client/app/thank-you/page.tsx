@@ -9,7 +9,7 @@ import { focusRing, primaryBtn, primaryHover, secondaryBtn, secondaryHover } fro
 const PRODUCT_NAMES: Record<string, string> = {
   CRM: "CRM",
   OMS: "OMS",
-  SCRIPT_AUTOMATION: "Script Automation",
+  SCRIPT_AUTOMATION: "Automation Tools",
   LMS: "LMS",
   RECRUITMENT_CRM: "Recruitment CRM",
   HRMS: "HRMS",
@@ -101,7 +101,7 @@ export default function ThankYouPage() {
             {signedIn && <p style={{ margin: 0, fontSize: 13.5, color: "#8a939e" }}>You can track this request under My Account → Demo requests.</p>}
 
             <div style={{ width: "100%", display: "flex", gap: 12, flexWrap: "wrap" }}>
-              <Link href="/tools" className={`${focusRing} ${primaryHover}`} style={btn(primaryBtn)}>Explore AI Tools</Link>
+              <Link href="/services" className={`${focusRing} ${primaryHover}`} style={btn(primaryBtn)}>Explore AI Tools</Link>
               <Link href={secondary.href} className={`${focusRing} ${secondaryHover}`} style={btn(secondaryBtn)}>{secondary.label}</Link>
             </div>
           </>

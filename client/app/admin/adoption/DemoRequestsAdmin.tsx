@@ -11,7 +11,7 @@ const STATUSES: { id: AdminDemoStatus; label: string }[] = [
   { id: "COMPLETED", label: "Completed" },
   { id: "CANCELLED", label: "Cancelled" },
 ];
-const NAMES: Record<string, string> = { CRM: "CRM", OMS: "OMS", SCRIPT_AUTOMATION: "Script Automation", LMS: "LMS", RECRUITMENT_CRM: "Recruitment CRM", HRMS: "HRMS", IMS: "IMS", CUSTOM: "Custom Tools" };
+const NAMES: Record<string, string> = { CRM: "CRM", OMS: "OMS", SCRIPT_AUTOMATION: "Automation Tools", LMS: "LMS", RECRUITMENT_CRM: "Recruitment CRM", HRMS: "HRMS", IMS: "IMS", CUSTOM: "Custom Tools" };
 const fmt = (iso: string) => new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 // <input type="datetime-local"> wants local time without a zone.
 const toLocalInput = (iso: string | null) => {

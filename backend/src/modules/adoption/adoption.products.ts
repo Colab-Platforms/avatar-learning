@@ -12,7 +12,7 @@ import type { AdoptionProduct, AdoptionAccessStatus } from "@prisma/client";
 export const ADOPTION_PRODUCTS: { key: AdoptionProduct; name: string; description: string }[] = [
   { key: "CRM", name: "CRM", description: "Track leads, deals and follow-ups in one sales pipeline." },
   { key: "OMS", name: "OMS", description: "Manage orders from placement to delivery." },
-  { key: "SCRIPT_AUTOMATION", name: "Script Automation", description: "Automate repetitive business tasks and follow-ups." },
+  { key: "SCRIPT_AUTOMATION", name: "Automation Tools", description: "Automate repetitive business tasks and follow-ups." },
   { key: "LMS", name: "LMS", description: "Train your team with courses and track progress." },
   { key: "RECRUITMENT_CRM", name: "Recruitment CRM", description: "Organise hiring and candidate pipelines." },
   { key: "HRMS", name: "HRMS", description: "Attendance, leave and HR records for your workforce." },

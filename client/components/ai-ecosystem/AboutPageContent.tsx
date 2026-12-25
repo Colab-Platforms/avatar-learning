@@ -119,7 +119,7 @@ export function AboutPageContent() {
               <Link href="/book-demo" className="bg-[#f4f6f8] text-[#07080b] transition-shadow hover:bg-white hover:shadow-[0_0_32px_rgba(111,227,239,.45)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6fe3ef]" style={btnBase}>
                 Talk to our team
               </Link>
-              <Link href="/tools" className="border border-white/[0.14] bg-white/[0.02] text-[#f4f6f8] transition-colors hover:border-white/30 hover:bg-white/[0.06] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6fe3ef]" style={btnBase}>
+              <Link href="/services" className="border border-white/[0.14] bg-white/[0.02] text-[#f4f6f8] transition-colors hover:border-white/30 hover:bg-white/[0.06] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6fe3ef]" style={btnBase}>
                 Explore the ecosystem →
               </Link>
             </motion.div>

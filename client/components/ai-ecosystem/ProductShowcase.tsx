@@ -8,7 +8,7 @@ import styles from "./ecosystem.module.css";
 /**
  * The detailed product presentation (number, category, heading, description,
  * feature badges, "Ask about …" CTA and the dashboard preview), moved here
- * unchanged from the homepage Tools section so /tools can reuse it.
+ * unchanged from the homepage Tools section so /services can reuse it.
  */
 
 export function Dot({ label, color }: { label: string; color: string }) {
@@ -217,7 +217,7 @@ export function ProductMock({ slug }: { slug: string }) {
   );
 }
 
-/** The original homepage product panel, as a static block (used in the /tools popup). */
+/** The original homepage product panel, as a static block (used in the /services popup). */
 export function ProductDetailPanel({ product, index, titleId }: { product: Product; index: number; titleId?: string }) {
   return (
     <div className="pdp-root">
@@ -237,6 +237,10 @@ export function ProductDetailPanel({ product, index, titleId }: { product: Produ
           </span>
           <h2 id={titleId} style={{ margin: 0, fontSize: "clamp(30px,3.6vw,44px)", fontWeight: 600, letterSpacing: "-0.035em", textWrap: "balance", color: "#f4f6f8" }}>{product.plain}</h2>
           <p style={{ margin: 0, fontSize: 18, lineHeight: 1.55, color: "#a3abb5", maxWidth: 480 }}>{product.desc}</p>
+          <p style={{ margin: 0, fontSize: 16, color: "#c3cad2" }}>
+            <strong style={{ fontSize: 30, fontWeight: 600, letterSpacing: "-0.03em", color: "#f4f6f8" }}>{product.price.amount}</strong>
+            {product.price.unit && <> {product.price.unit}</>}
+          </p>
           <div className="pdp-bullets">
             {product.bullets.map((b) => (
               <span

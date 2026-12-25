@@ -794,7 +794,7 @@ export function EcosystemHero() {
             Book a free consultation
           </a>
           <a
-            href="/tools"
+            href="/services"
             className="hero-cta"
             style={{
               display: "inline-flex",

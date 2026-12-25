@@ -16,7 +16,7 @@ const DEMO_HREF = "#demo-form";
 /** Old homepage hash links for content that now has its own clean page. */
 const OLD_HASH_PAGES: Record<string, string> = {
   "#faq": "/faq",
-  "#tools": "/tools",
+  "#tools": "/services",
   "#blogs": "/blogs",
   "#insights": "/blogs",
   "#investors": "/investors",

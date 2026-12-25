@@ -13,7 +13,7 @@ const reveal = (delay = 0) => ({
 
 /**
  * Homepage Tools overview. The detailed product panels (descriptions, feature
- * badges, dashboard previews) now live on /tools — see ToolsPage and
+ * badges, dashboard previews) now live on /services — see ToolsPage and
  * ProductShowcase — so the homepage only points visitors there.
  */
 export function AIToolsMarketplaceSection() {
@@ -38,7 +38,7 @@ export function AIToolsMarketplaceSection() {
         </motion.p>
         <motion.div {...reveal(240)} style={{ marginTop: 10 }}>
           <Link
-            href="/tools"
+            href="/services"
             className="transition-shadow hover:shadow-[0_0_32px_rgba(111,227,239,.5)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6fe3ef]"
             style={{ display: "inline-flex", alignItems: "center", gap: 10, height: 52, padding: "0 26px", borderRadius: 999, background: "#f4f6f8", color: "#07080b", fontSize: 15, fontWeight: 500, textDecoration: "none", boxShadow: "0 0 30px rgba(111,227,239,.25)" }}
           >

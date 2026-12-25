@@ -20,7 +20,7 @@ export const OG_IMAGE = {
 interface PageMetaInput {
   title: string;
   description: string;
-  /** Path of the page, e.g. "/tools". Used for the canonical and og:url. */
+  /** Path of the page, e.g. "/services". Used for the canonical and og:url. */
   path: string;
   keywords?: string[];
   /** Adds the AI Adoption X handle to the Twitter card. */

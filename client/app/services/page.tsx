@@ -8,13 +8,13 @@ import { ToolsLoaderGate } from "@/components/ai-ecosystem/ToolsPageLoader";
 import { pageMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = pageMetadata({
-  title: "AI Business Tools: CRM, HRMS, OMS & More | Avatar AI",
-  description: "One ecosystem, endless powerful solutions: CRM, OMS, Script Automation, LMS, Recruitment CRM, HRMS, IMS and Custom Tools for growing businesses.",
-  path: "/tools",
+  title: "Services: AI Business Tools, Web & App Development | Avatar AI",
+  description: "AI business tools (CRM, HRMS, OMS, IMS, LMS and custom tools) plus web development, app development, digital marketing, social media and UGC video services.",
+  path: "/services",
   adoption: true,
 });
 
-/** Dedicated AI Adoption Tools page: site navbar + tools showcase + site footer (no homepage sections).
+/** AI Adoption Services page (was /tools, which redirects here): site navbar + combo offer, tools and services + site footer (no homepage sections).
  * The "AVATAR AI" intro loader (ToolsLoaderGate) exists only on this route. */
 export default function ToolsRoute() {
   return (

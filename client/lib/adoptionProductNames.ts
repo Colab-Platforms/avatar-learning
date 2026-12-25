@@ -1,7 +1,7 @@
 export const PRODUCT_NAMES: Record<string, string> = {
   CRM: "CRM",
   OMS: "OMS",
-  SCRIPT_AUTOMATION: "Script Automation",
+  SCRIPT_AUTOMATION: "Automation Tools",
   LMS: "LMS",
   RECRUITMENT_CRM: "Recruitment CRM",
   HRMS: "HRMS",
