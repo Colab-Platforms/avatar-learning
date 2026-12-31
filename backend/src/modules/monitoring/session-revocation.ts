@@ -34,9 +34,9 @@ export class RevocationUnavailableError extends Error {
 }
 
 /** Longest the auth middleware waits for the database before answering 503 (a hung database must not hang every request). */
-let lookupTimeoutMs = 1500;
+let lookupTimeoutMs = 5000;
 export const setRevocationTimeout = (ms: number | null): void => {
-  lookupTimeoutMs = ms ?? 1500;
+  lookupTimeoutMs = ms ?? 5000;
 };
 
 const withTimeout = <T,>(p: Promise<T>, ms: number): Promise<T> =>

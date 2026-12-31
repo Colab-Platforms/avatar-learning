@@ -937,6 +937,17 @@ export interface AdminDashboardOverview {
 export const fetchAdminDashboardOverview = (): Promise<AdminDashboardOverview> =>
   apiClient.get("/admin/dashboard/overview").then((r) => r.data.data);
 
+export interface ExportPeriod {
+  from?: string; // YYYY-MM-DD
+  to?: string;
+}
+
+export const downloadDashboardData = (period: ExportPeriod): Promise<Blob> =>
+  apiClient.get("/admin/dashboard/export", { params: period, responseType: "blob" }).then((r) => r.data);
+
+export const downloadGstReport = (period: ExportPeriod): Promise<Blob> =>
+  apiClient.get("/admin/dashboard/export/gst", { params: period, responseType: "blob" }).then((r) => r.data);
+
 // ─── Users (role management) ───────────────────────────────────────────────────
 
 export interface AdminUser {
